@@ -55,7 +55,7 @@ def publish(world: World, dry_run=False):
 
     uploads, files = [], []
     for p in sorted(media.rglob("*")):
-        if not p.is_file() or p.suffix not in (".mp4", ".jpg") or ".part" in p.name or "-parts" in str(p.parent):
+        if not p.is_file() or p.suffix not in (".mp4", ".jpg", ".m4a") or ".part" in p.name or "-parts" in str(p.parent):
             continue
         rel = p.relative_to(media).as_posix()
         s = cached_sha(p, shas)

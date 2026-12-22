@@ -3,6 +3,7 @@
 Stages, each re-runnable, each picking up where the last run left off:
   catalog   read footage, scan and pins into <work>/catalog.json
   words     write descriptions, walk-throughs and captions with Claude (cached)
+  voice     record the narration with Gemini speech, when world.json names a voice (cached)
   media     encode chapter renditions, speed versions, the hero reel and stills (waits out takes)
   map       unpack the map snapshot, build the atlas and the territory models
   site      assemble the site into the world's site directory
@@ -20,7 +21,7 @@ from .config import World
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="showcase", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["catalog", "words", "media", "map", "site", "publish", "build", "watch"])
+    ap.add_argument("stage", choices=["catalog", "words", "voice", "media", "map", "site", "publish", "build", "watch"])
     ap.add_argument("world")
     ap.add_argument("--dry-run", action="store_true", help="spend nothing: no Claude calls, no encodes, no uploads")
     ap.add_argument("--only", help="media: only these jobs (comma-separated name prefixes)")
@@ -52,6 +53,13 @@ def main(argv=None):
         rep.step("media", "Encoding the film, its speeds and the highlight reel")
         run(world, load(), dry_run=a.dry_run, only=a.only.split(",") if a.only else None, progress=rep.progress)
 
+    def voice():
+        from .voice import record
+        if not world.get("voice"):
+            return
+        rep.step("voice", "Recording the narration")
+        record(world, load(), rep)
+
     def mapstage():
         from .worldmap import build_map
         rep.step("map", "Unpacking the map and building the atlas")
@@ -67,14 +75,14 @@ def main(argv=None):
         rep.step("publish", "Uploading the media")
         run(world, dry_run=a.dry_run)
 
-    stages = {"catalog": catalog, "words": words, "media": media, "map": mapstage, "site": site, "publish": publish}
+    stages = {"catalog": catalog, "words": words, "voice": voice, "media": media, "map": mapstage, "site": site, "publish": publish}
     try:
         if a.stage == "build":
-            for s in ("catalog", "words", "media", "map", "site", "publish"):
+            for s in ("catalog", "words", "voice", "media", "map", "site", "publish"):
                 stages[s]()
         elif a.stage == "watch":
             from .watch import watch
-            watch(world, lambda: [stages[s]() for s in ("catalog", "words", "media", "map", "site", "publish")], rep)
+            watch(world, lambda: [stages[s]() for s in ("catalog", "words", "voice", "media", "map", "site", "publish")], rep)
         else:
             stages[a.stage]()
         rep.done()

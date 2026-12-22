@@ -1,5 +1,5 @@
 // The site: one page, routed by the address's hash. Everything it shows comes from data/world.json.
-import { h, icon, pic, coords, blockName, paragraphs, narrator, observeReveal, reducedMotion, bigScreen, toast } from "./util.js";
+import { h, icon, pic, coords, blockName, paragraphs, narrator, voiced, observeReveal, reducedMotion, bigScreen, toast } from "./util.js";
 
 const main = document.getElementById("main");
 let D = null;
@@ -163,13 +163,16 @@ function territory(id) {
 
   const caption = h("div.caption-line", { "aria-live": "polite" });
   const walk = h("ol.walk", t.walkthrough.map((l) => h("li", l)));
-  const narrBtn = h("button.btn", { "aria-pressed": "false" }, icon("speak"), "Narrate the walk-through");
+  // Recorded narration when the build made it; otherwise the lines step through as captions.
+  const walkLines = t.walkthrough.map((text, i) => ({ text, audio: t.walk_audio?.[i] || null }));
+  const label = voiced(walkLines) ? "Narrate the walk-through" : "Play the walk-through";
+  const narrBtn = h("button.btn", { "aria-pressed": "false" }, icon(voiced(walkLines) ? "speak" : "play"), label);
   const clipShots = t.shots.filter((s) => ch && s.chapter === ch.n);
   narrBtn.onclick = async () => {
     if (narrBtn.getAttribute("aria-pressed") === "true") { narrator.stop(); return; }
-    narrBtn.setAttribute("aria-pressed", "true"); narrBtn.lastChild.textContent = "Stop narrating";
+    narrBtn.setAttribute("aria-pressed", "true"); narrBtn.lastChild.textContent = "Stop";
     window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
-    await narrator.say(t.walkthrough, (i) => {
+    await narrator.say(walkLines, (i) => {
       caption.textContent = t.walkthrough[i]; caption.classList.add("on");
       walk.querySelectorAll("li").forEach((li, k) => li.classList.toggle("now", k === i));
       if (video && clipShots.length) {
@@ -178,7 +181,7 @@ function territory(id) {
       }
     });
     caption.classList.remove("on"); walk.querySelectorAll("li").forEach((li) => li.classList.remove("now"));
-    narrBtn.setAttribute("aria-pressed", "false"); narrBtn.lastChild.textContent = "Narrate the walk-through";
+    narrBtn.setAttribute("aria-pressed", "false"); narrBtn.lastChild.textContent = label;
   };
   const playBtn = video ? h("button.btn", { onclick: () => (video.paused ? video.play() : video.pause()) }, icon("play"), "Play or pause the film") : null;
 

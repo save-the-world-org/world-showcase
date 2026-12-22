@@ -30,6 +30,16 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         r = {q: f"media/{stem}-{q}.mp4" for q in ("1080", "720") if have(f"{stem}-{q}.mp4")}
         return r or None
 
+    # Recorded narration, where the voice stage made it: a line without a file is shown, not spoken.
+    from .voice import _cache_name, MODEL
+    v = world.get("voice") or {}
+
+    def audio(text):
+        if not (v.get("name") and text):
+            return None
+        rel = f"voice/{_cache_name(text, v['name'], v.get('model', MODEL))}.m4a"
+        return f"media/{rel}" if have(rel) else None
+
     chapters = []
     shot_img = {}
     for c in cat["chapters"]:
@@ -42,7 +52,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         story = c.get("story", {})
         chapters.append({
             "n": c["n"], "slug": c["slug"], "title": story.get("title") or c["title"], "logline": story.get("logline", ""),
-            "captions": story.get("captions", []), "start": c["start"], "duration": c["duration"],
+            "captions": [cap | {"audio": audio(cap.get("line"))} for cap in story.get("captions", [])], "start": c["start"], "duration": c["duration"],
             "src": renditions(f"film/{nn}"), "segments": segs, "glances": c["glances"], "path": c["path"],
             "poster": next((s["img"] for s in segs if s["img"] and s["kind"] in ("exterior", "aerial")), segs[0]["img"] if segs else None),
         })
@@ -64,6 +74,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             "id": t["id"], "name": story.get("name") or t["names"][0], "tagline": story.get("tagline", ""),
             "kind": story.get("kind", ""), "description": story.get("description", ""),
             "walkthrough": story.get("walkthrough", []), "facts": story.get("facts", []),
+            "tagline_audio": audio(story.get("tagline")), "walk_audio": [audio(l) for l in story.get("walkthrough", [])],
             "dimension": t["dimension"], "anchor": t["anchor"], "map_xz": t["map_xz"], "footprint": t["footprint"],
             "pins": t["pins"], "signs": t["signs"], "builds": t["builds"], "shots": shots, "clip": clip,
             "map_link": bluemap_link(t["anchor"], t["dimension"]),
