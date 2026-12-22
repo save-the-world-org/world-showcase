@@ -157,6 +157,30 @@ def pictures(world: World, cat: dict, img: Path):
                 im.save(dst, "JPEG", quality=q, optimize=True, progressive=True)
 
 
+WALLPAPER_EVERY = 1.0  # seconds between full-resolution frames
+
+
+def wallpapers(r: Runner, cat: dict, out: Path):
+    """Each chapter's frames at full resolution, one a second, as one file of JPEGs end to end, with
+    an index of where each starts: the site cuts one out with a single ranged request. The masters
+    are already cropped of the HUD rows and black bars, the same crop as the stills."""
+    for c in cat["chapters"]:
+        src = Path(c["master"])
+        nn = f"{c['n']:02d}"
+        pack = out / "film" / f"{nn}-frames.mjpeg"
+        made = r.run(pack, ["-hwaccel", "videotoolbox", "-i", str(src), "-vf", f"fps=1/{WALLPAPER_EVERY},format=yuvj420p",
+                            "-c:v", "mjpeg", "-q:v", "2", "-f", "mjpeg"], [src], "frames-v1")
+        index = pack.with_name(f"{nn}-frames-index.json")
+        if pack.exists() and (made or not index.exists()):
+            data = pack.read_bytes()
+            starts, i = [], data.find(b"\xff\xd8\xff")
+            while i >= 0:
+                starts.append(i)
+                i = data.find(b"\xff\xd8\xff", i + 3)
+            spans = [[a, b - a] for a, b in zip(starts, starts[1:] + [len(data)])]
+            index.write_text(json.dumps({"every": WALLPAPER_EVERY, "index": spans}))
+
+
 def media(world: World, cat: dict, dry_run=False, only=None, progress=None):
     out = world.work / "media"
     r = Runner(world, dry_run=dry_run, progress=progress)
@@ -170,3 +194,5 @@ def media(world: World, cat: dict, dry_run=False, only=None, progress=None):
         reels(world, cat, r, out)
     if want("speed"):
         speed_versions(r, cat, out)
+    if want("wallpaper"):
+        wallpapers(r, cat, out)

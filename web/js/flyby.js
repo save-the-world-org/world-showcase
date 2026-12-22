@@ -2,6 +2,7 @@
 // Normal and double speed play the chapter files in turn; faster speeds switch to the film's
 // sped-up versions (made with blended frames) where they exist, keeping the place in the journey.
 import { h, icon, fmtTime, narrator, reducedMotion, bigScreen, atlasUV, toast } from "./util.js";
+import { wallpaperButton } from "./extras.js";
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 const MAX_RATE = 4;
@@ -42,7 +43,7 @@ export function mountFlyby(main, D, args) {
   const hasVoice = chapters.some((c) => c.captions.some((x) => x.audio));
   const voiceBtn = h("button.btn.small", { "aria-pressed": "false", hidden: !hasVoice }, icon("speak"), "Narrate");
   const fullBtn = h("button.btn.small", { "aria-label": "Full screen" }, icon("full"));
-  const ui = h("div.ui", scrub, h("div.row", playBtn, time, h("div.speeds", { role: "group", "aria-label": "Speed" }, speedBtns), ccBtn, voiceBtn, fullBtn,
+  const ui = h("div.ui", scrub, h("div.row", playBtn, time, h("div.speeds", { role: "group", "aria-label": "Speed" }, speedBtns), ccBtn, voiceBtn, wallpaperButton(D, () => { const t = filmTimeNow(), k = chapterAt(t); return [chapters[k]?.n, t - (chapters[k]?.start || 0)]; }), fullBtn,
     h("a.btn.small", { href: "#/explore", style: { marginLeft: "auto" } }, "Leave the flight")));
   const mini = h("canvas.minimap", { width: 500, height: 500, "aria-label": "Where the camera is on the world's map", role: "img" });
   const list = h("div.chlist", D.film.chapters.map((c) => h("button", { type: "button", disabled: !c.src, onclick: () => seek(c.start + 0.01, true) }, h("span", String(c.n).padStart(2, "0")), c.title)));
