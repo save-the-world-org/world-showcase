@@ -1,2 +1,109 @@
 # world-showcase
-A factory for Minecraft world showcase sites: a world in; a static map, its territories and their stories, films and a site out
+
+A factory for Minecraft world showcase sites. A world goes in; a static map, a catalog of its
+territories, their stories, films and a site come out. The site is a keepsake: it works with the game
+server gone, and every film and the map are downloadable from the site repository's release.
+
+The first site it made is [lilys.world](https://lilys.world/) (repository
+[save-the-world-org/lilys-world](https://github.com/save-the-world-org/lilys-world)).
+
+```
+world in                          the factory (python -m showcase)                    site out
+------------------------------    ---------------------------------------------------  ----------------------------
+footage/NN-slug/chapter.json  ->  catalog   chapters, places, signs, builds, portals   site/index.html + app
+           master.mp4, stills/    words     Claude writes each territory's page,        site/data/world.json
+scan: builds, signs, portals      |          walk-through and the film's captions        site/img, site/atlas
+map pins (places, signs)          media     chapter films, 4x and 16x speed, reels      media.json -> release assets
+BlueMap's rendered web map        map       the 3D map kept static, the atlas + relief  main.go: the server
+                                  site      assembled from web/ and the data
+                                  publish   media to the release, media.json listed
+```
+
+## The world's admin is the hub
+
+Everything done to a world starts from its server's admin page (save-the-world-org/minecraft-server):
+hosting, backup and restore, the map, and the showcase site. The admin's Showcase section queues a
+build or a publish and shows its progress; this factory's worker (`python -m showcase watch`) takes
+the job, runs it and reports each step back. A build fetches the map snapshot and the pins from the
+admin, rebuilds everything that changed, uploads the media and opens a pull request on the site
+repository; publish merges it, and Infrared builds and releases the site.
+
+The work runs outside the game server on purpose: it needs the footage (filmed with the Minecraft
+client), ffmpeg, a Claude key and minutes of CPU that the game's own pod must keep for the game.
+
+## Inputs
+
+A world is one JSON file (the site repository's `world.json`; see `worlds/example.json`):
+
+| Key | What |
+|---|---|
+| `id`, `title`, `domain`, `public_url` | Names and where the site lives. |
+| `footage` | A folder of chapters `NN-slug/`, each finished once `chapter.json` and `master.mp4` are both there: a timeline of segments (`seconds`, `kind`, `place`, `at`, `dimension`), glances, `path.json` (the camera, one pose a frame) and `stills/NN-*.jpg`, one a segment. Chapters join end to start into one film. Folders still being filmed are skipped until finished, so a rebuild picks new chapters up as they land. |
+| `scan` | The world scanner's `builds.json`, `signs.json`, `portals.json`. |
+| `pins` | The map's pins: sets of `{label, detail, x, y, z}`; the set `places` names the territories. |
+| `map_snapshot` | A tar of BlueMap's rendered web map (the admin's `/admin/showcase/map.tar`). |
+| `map_from_admin`, `admin` | Fetch the map and pins from the admin before a build, and report progress there (`admin.url`, `admin.token_file`). |
+| `site_repo`, `repo` | The site's repository and its local clone. |
+| `busy_if_running` | A process pattern; heavy work waits while it runs (a camera take being filmed). |
+| `reels` | `hero_seconds`, `highlights_seconds`. |
+
+Nothing in the factory knows any particular world: names, words and places come from the inputs.
+
+## What it makes
+
+- **Territories.** Named pins and the scanner's player builds seed territories; the film's stops join
+  the nearest; passing stretches fold into their neighbor. Each gets a page: Claude
+  (`claude-opus-5-6`) writes its name, tagline, description, a spoken walk-through and things to
+  notice from the pins, the signs, the build's blocks and up to four stills. Each chapter gets one
+  spoken caption a shot. Answers are cached by a hash of exactly what was sent
+  (`<work>/cache/claude/`), so a rebuild spends only on what changed: the first full run of six
+  chapters and fifteen territories took 25 calls, about 85k tokens in and 18k out.
+- **The film.** Each chapter at 1080p60 and 720p30, and the whole film at 4x and 16x with frames
+  blended into motion blur; the site plays 1x to 32x ("warp") and keeps your place across speeds.
+- **The reels.** A hero (about 70 s) and highlights (about 3 min), edited by rule: shots scored by kind
+  (aerials, exteriors, portals first) and by territory, spread across the world, cut from the masters,
+  graded, with lower thirds, dissolves and title cards. No music: music ships only once the owner has
+  heard it, so a draft is kept beside the reels as `<name>-music-draft.*` and never muxed in.
+- **The map.** BlueMap's rendered map, kept static and served at `/map/`, and an atlas drawn from its
+  low-resolution tiles (color lit by a hillshade, with a height image) for the site's own 3D explorer.
+- **Video format.** H.264 in MP4, yuv420p, tv range, BT.709, faststart: QuickTime and every browser.
+
+## Running it
+
+```sh
+python3 -m venv ~/WorldShowcase/.venv && ~/WorldShowcase/.venv/bin/pip install anthropic pillow numpy
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+cd world-showcase
+~/WorldShowcase/.venv/bin/python -m showcase build ../lilys-world/world.json    # everything, in order
+~/WorldShowcase/.venv/bin/python -m showcase watch ../lilys-world/world.json    # take jobs from the admin
+```
+
+Stages run alone too: `catalog`, `words`, `media` (`--only img,film,hero,speed`), `map`, `site`,
+`publish`. `--dry-run` spends nothing. Every stage is re-runnable and redoes only what changed.
+Encodes wait while a take is being filmed, run under `nice -n 19`, and go through a binary named
+`ffmpeg`.
+
+When new chapters land: run `build` (or press Build in the admin), check the pull request it opens
+on the site repository, and merge it (or press Publish). Infrared releases the site.
+
+## The server
+
+`server/` is the site's server, stamped into each site repository: one Go binary that serves the
+site from itself and `/media/` and `/map/` from its volume, fetching what `media.json` lists (each
+file's URL and SHA-256) in the background on start. Requests for BlueMap's gzipped map files get
+`Content-Encoding: gzip`. `cd server && go test ./...` (with a `site/` and `media.json` beside it).
+
+## Hosting
+
+Each site is a Product of save-the-world-org on Infrared saas: its repository is built by kpack (a Go
+service) and released to one public zone with a 16 GiB volume. Media lives as assets of the site
+repository's `media` release, named by content, so git holds only the site itself.
+
+## Roadmap
+
+- Scenarios: spend AI tokens to create scenarios in your world (builds, quests and events), from the
+  same admin, beside the showcase.
+- A cloud worker, so a build needs no workstation once the footage is in storage.
+- Narration audio rendered at build time, beside the browser's own voice.
+- Voxel models of each territory from the scanner's block dumps.
+- Music for the reels, once the owner has heard and approved a track.

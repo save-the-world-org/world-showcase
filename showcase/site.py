@@ -1,0 +1,121 @@
+"""Assemble a world's site: the web template, the world's data, its pictures and its atlas.
+
+The result is a directory of static files (the world's `site_out`). Video and the 3D map are not in it:
+they are listed in media.json, which the server fetches into its volume and serves under /media/ and
+/map/, so the git repository stays small.
+"""
+
+import json
+import shutil
+from pathlib import Path
+
+from .config import World
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "web"
+SERVER = Path(__file__).resolve().parent.parent / "server"
+
+
+def bluemap_link(at, dimension="overworld", distance=180):
+    if dimension != "overworld" or not at:
+        return None
+    x, y, z = at
+    return f"map/#world:{x}:{y}:{z}:{distance}:0.4:0.9:0:0:perspective"
+
+
+def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
+    def have(rel):
+        return (media / rel).exists()
+
+    def renditions(stem):
+        r = {q: f"media/{stem}-{q}.mp4" for q in ("1080", "720") if have(f"{stem}-{q}.mp4")}
+        return r or None
+
+    chapters = []
+    shot_img = {}
+    for c in cat["chapters"]:
+        nn = f"{c['n']:02d}"
+        segs = []
+        for s in c["segments"]:
+            pic = f"img/{nn}-{s['i']:02d}" if (img / f"{nn}-{s['i']:02d}-480.jpg").exists() else None
+            shot_img[(c["n"], s["i"])] = pic
+            segs.append({k: s.get(k) for k in ("i", "t0", "t1", "kind", "place", "at", "dimension", "territory")} | {"img": pic})
+        story = c.get("story", {})
+        chapters.append({
+            "n": c["n"], "slug": c["slug"], "title": story.get("title") or c["title"], "logline": story.get("logline", ""),
+            "captions": story.get("captions", []), "start": c["start"], "duration": c["duration"],
+            "src": renditions(f"film/{nn}"), "segments": segs, "glances": c["glances"], "path": c["path"],
+            "poster": next((s["img"] for s in segs if s["img"] and s["kind"] in ("exterior", "aerial")), segs[0]["img"] if segs else None),
+        })
+    terrs = []
+    by_n = {c["n"]: c for c in cat["chapters"]}
+    for t in cat["territories"]:
+        story = t.get("story", {})
+        shots = []
+        for ref in t["segments"]:
+            s = by_n[ref["chapter"]]["segments"][ref["i"]]
+            shots.append({"chapter": ref["chapter"], "i": ref["i"], "t0": s["t0"], "t1": s["t1"], "kind": s["kind"],
+                          "place": s["place"], "img": shot_img.get((ref["chapter"], ref["i"]))})
+        clip = None
+        if shots:
+            ch = shots[0]["chapter"]
+            same = [s for s in shots if s["chapter"] == ch]
+            clip = {"chapter": ch, "t0": same[0]["t0"], "t1": same[-1]["t1"]}
+        terrs.append({
+            "id": t["id"], "name": story.get("name") or t["names"][0], "tagline": story.get("tagline", ""),
+            "kind": story.get("kind", ""), "description": story.get("description", ""),
+            "walkthrough": story.get("walkthrough", []), "facts": story.get("facts", []),
+            "dimension": t["dimension"], "anchor": t["anchor"], "map_xz": t["map_xz"], "footprint": t["footprint"],
+            "pins": t["pins"], "signs": t["signs"], "builds": t["builds"], "shots": shots, "clip": clip,
+            "map_link": bluemap_link(t["anchor"], t["dimension"]),
+        })
+    atlas = None
+    aj = world.work / "atlas" / "atlas.json"
+    if aj.exists():
+        atlas = json.loads(aj.read_text())
+    reels = {k: renditions(k) for k in ("hero", "highlights")}
+    for k in reels:
+        if reels[k] and (media / f"{k}-poster.jpg").exists():
+            reels[k]["poster"] = f"media/{k}-poster.jpg"
+    return {
+        "world": cat["world"],
+        "film": {"duration": cat["film"]["duration"], "chapters": chapters,
+                 "speeds": {f: renditions(f"film/x{f}") for f in ("4", "16") if renditions(f"film/x{f}")}},
+        "reels": reels,
+        "territories": terrs,
+        "atlas": atlas,
+        "portals": cat["portals"],
+        "signs": cat["signs"],
+        "has_map": (world.work / "map" / "index.html").exists(),
+    }
+
+
+def build_site(world: World, cat: dict):
+    out = world.site_out
+    out.mkdir(parents=True, exist_ok=True)
+    for p in TEMPLATE.rglob("*"):
+        if p.is_file() and p.suffix != ".ttf":  # the TTFs are for the reels' titles; the site has woff2
+            dst = out / p.relative_to(TEMPLATE)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, dst)
+    # Pictures that change rarely and are small enough for git.
+    img = world.work / "img"
+    if img.exists():
+        (out / "img").mkdir(exist_ok=True)
+        for p in img.glob("*.jpg"):
+            dst = out / "img" / p.name
+            if not dst.exists() or dst.stat().st_size != p.stat().st_size:
+                shutil.copy2(p, dst)
+    atlas = world.work / "atlas"
+    if atlas.exists():
+        shutil.copytree(atlas, out / "atlas", dirs_exist_ok=True)
+    data = web_data(world, cat, world.work / "media", img)
+    (out / "data").mkdir(exist_ok=True)
+    (out / "data" / "world.json").write_text(json.dumps(data, separators=(",", ":")))
+    repo = world._path("repo")
+    if repo:
+        # The server that serves the site, stamped into the site's repository beside it.
+        for name in ("main.go", "main_test.go", "go.mod"):
+            shutil.copy2(SERVER / name, repo / name)
+        if not (repo / "media.json").exists():
+            (repo / "media.json").write_text('{"files": [], "archives": []}\n')
+    print(f"site: {out} ({len(data['territories'])} territories, {len(data['film']['chapters'])} chapters)")

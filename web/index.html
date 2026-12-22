@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0a09">
+<title>A Minecraft world</title>
+<meta name="description" content="A keepsake of a Minecraft world: its territories, a flight through all of it, and its 3D map.">
+<link rel="preload" href="fonts/Fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css">
+<script type="importmap">
+{"imports": {"three": "./vendor/three/three.module.min.js"}}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar" id="bar">
+  <a class="brand" href="#/" id="brand"></a>
+  <nav aria-label="Main">
+    <a href="#/explore" data-nav="explore">Explore</a>
+    <a href="#/territories" data-nav="territories">Territories</a>
+    <a href="#/fly" data-nav="fly">Fly through</a>
+    <a href="#/reel" data-nav="reel" id="nav-reel" hidden>Highlights</a>
+    <a href="map/" id="nav-map" hidden>3D map</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="foot" id="foot"></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="noscript">This world's site needs JavaScript to show its explorer and its film.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
