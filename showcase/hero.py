@@ -102,10 +102,15 @@ def pick_shots(cat: dict, target_s: float, shot_s: float, per_territory: int):
         start = s["t0"] + max(0.0, (s["t1"] - s["t0"]) * frac - length / 2)
         start = min(start, s["t1"] - length)
         label = names.get(s.get("territory")) or s["place"]
-        show = label != last_label
-        last_label = label
+        # The first shot carries the title card, so its place is named on the next change of place.
+        show = label != last_label and bool(shots)
+        if shots or not show:
+            last_label = label
+        sub = c.get("story", {}).get("title") or c["title"]
+        if sub.casefold() == label.casefold():
+            sub = ""
         shots.append({"master": c["master"], "start": round(start, 3), "dur": round(length, 3),
-                      "label": label if show else "", "sub": (c.get("story", {}).get("title") or c["title"]) if show else "",
+                      "label": label if show else "", "sub": sub if show else "",
                       "chapter": c["n"], "segment": s["i"]})
     return shots
 
