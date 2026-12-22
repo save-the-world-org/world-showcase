@@ -283,7 +283,7 @@ export function mountExplorer(main, D, opts = {}) {
         h("div.row",
           h("a.btn.small.primary", { href: `#/t/${t.id}` }, "Open this place"),
           tour ? h("button.btn.small", { onclick: () => go(i - 1), "aria-label": "Previous place" }, icon("prev")) : null,
-          tour ? playBtn : h("button.btn.small", { onclick: () => narrate(i, say) }, icon("speak"), "Narrate"),
+          tour ? playBtn : h("button.btn.small", { onclick: () => narrate(i, say) }, icon("play"), "Read"),
           tour ? h("button.btn.small", { onclick: () => go(i + 1), "aria-label": "Next place" }, icon("next")) : null,
           h("button.btn.small", { onclick: () => { stopTour(); closePanel(); } }, tour ? "End tour" : "Close"),
           step)));
@@ -293,8 +293,9 @@ export function mountExplorer(main, D, opts = {}) {
   }
   function narrate(i, sayEl) {
     const t = D.territories[i];
-    const lines = [t.tagline, ...(t.walkthrough || []).slice(0, 3)].filter(Boolean);
-    return narrator.say(lines, (k) => { sayEl.textContent = lines[k]; });
+    const lines = [{ text: t.tagline, audio: t.tagline_audio || null },
+      ...(t.walkthrough || []).slice(0, 3).map((text, k) => ({ text, audio: t.walk_audio?.[k] || null }))].filter((l) => l.text);
+    return narrator.say(lines, (k) => { sayEl.textContent = lines[k].text; });
   }
   function focusOn(i, open) {
     stopTour();

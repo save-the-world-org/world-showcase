@@ -62,19 +62,12 @@ export function atlasUV(atlas, x, z, nether) {
   return [(x * m - b.minX) / (b.maxX - b.minX), (z * m - b.minZ) / (b.maxZ - b.minZ)];
 }
 
-// The narrator: the browser's own speech, one line at a time, with a callback per line.
+// The narrator: speech recorded when the site was built, one file a line. A line without a recording
+// is shown for its reading time and not spoken: the browser's own voices are never used.
+// Lines are strings or {text, audio}.
 export const narrator = {
-  get ok() { return "speechSynthesis" in window; },
-  voice: null,
-  pick() {
-    if (!this.ok || this.voice) return this.voice;
-    const vs = speechSynthesis.getVoices().filter((v) => v.lang?.startsWith("en"));
-    const pref = [/Samantha|Ava|Allison|Serena|Daniel|Karen|Moira/i, /Google US English|Google UK English Female/i, /Natural|Neural|Premium|Enhanced/i];
-    for (const re of pref) { const v = vs.find((v) => re.test(v.name)); if (v) return (this.voice = v); }
-    return (this.voice = vs.find((v) => v.lang === "en-US") || vs[0] || null);
-  },
-  stop() { if (this.ok) speechSynthesis.cancel(); this._run = null; },
-  // Speaks lines in order; onLine(i) before each; resolves when done or stopped.
+  audio: null,
+  stop() { if (this.audio) { this.audio.pause(); this.audio = null; } this._run = null; },
   say(lines, onLine) {
     this.stop();
     const run = {};
@@ -86,22 +79,23 @@ export const narrator = {
         if (i >= lines.length) { this._run = null; return resolve(true); }
         onLine?.(i);
         const line = lines[i++];
-        if (!this.ok) { setTimeout(next, Math.max(2200, line.split(" ").length * 380)); return; }
-        const u = new SpeechSynthesisUtterance(line);
-        const v = this.pick(); if (v) u.voice = v;
-        u.rate = 0.98; u.pitch = 1;
+        const text = typeof line === "string" ? line : line.text;
+        const src = typeof line === "string" ? null : line.audio;
+        const wait = Math.max(2200, text.split(" ").length * 380);
+        if (!src) { setTimeout(next, wait); return; }
+        const a = new Audio(src);
+        this.audio = a;
         let done = false;
         const fin = () => { if (!done) { done = true; setTimeout(next, 350); } };
-        u.onend = fin; u.onerror = fin;
-        speechSynthesis.speak(u);
-        // Some browsers drop onend; never hang the tour on it.
-        setTimeout(fin, Math.max(4500, line.split(" ").length * 700 + 1500));
+        a.onended = fin; a.onerror = () => { if (!done) { done = true; setTimeout(next, wait); } };
+        a.play().catch(a.onerror);
       };
       next();
     });
   },
 };
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { narrator.voice = null; };
+// voiced says whether every line has a recording, so a control can offer to speak.
+export const voiced = (lines) => lines.length > 0 && lines.every((l) => l && typeof l === "object" && l.audio);
 
 export function observeReveal(root) {
   if (reducedMotion() || !("IntersectionObserver" in window)) { root.querySelectorAll(".reveal").forEach((e) => e.classList.add("in")); return; }

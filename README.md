@@ -58,6 +58,12 @@ Nothing in the factory knows any particular world: names, words and places come 
   spoken caption a shot. Answers are cached by a hash of exactly what was sent
   (`<work>/cache/claude/`), so a rebuild spends only on what changed: the first full run of six
   chapters and fifteen territories took 25 calls, about 85k tokens in and 18k out.
+- **Narration.** With `"voice": {"name": "<Gemini voice>"}` in world.json, the `voice` stage records
+  every tagline, walk-through line and caption once with Gemini's text-to-speech, cached by its words,
+  voice and model (`<work>/cache/voice/`), and the site plays those files when a visitor turns
+  narration on. Without a voice the lines show as captions and nothing is spoken: the browser's own
+  voices are never used. Choose a voice by ear first: `python -m showcase.voice <world.json>
+  <territory id> <folder>` writes one walk-through in a few warm storytelling voices.
 - **The film.** Each chapter at 1080p60 and 720p30, and the whole film at 4x and 16x with frames
   blended into motion blur; the site plays 1x to 32x ("warp") and keeps your place across speeds.
 - **The reels.** A hero (about 70 s) and highlights (about 3 min), edited by rule: shots scored by kind
@@ -78,7 +84,7 @@ cd world-showcase
 ~/WorldShowcase/.venv/bin/python -m showcase watch ../lilys-world/world.json    # take jobs from the admin
 ```
 
-Stages run alone too: `catalog`, `words`, `media` (`--only img,film,hero,speed`), `map`, `site`,
+Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,hero,speed`), `map`, `site`,
 `publish`. `--dry-run` spends nothing. Every stage is re-runnable and redoes only what changed.
 Encodes wait while a take is being filmed, run under `nice -n 19`, and go through a binary named
 `ffmpeg`.

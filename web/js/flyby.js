@@ -38,7 +38,9 @@ export function mountFlyby(main, D, args) {
   const playBtn = h("button.btn.small", { "aria-label": "Pause" }, icon("pause"));
   const speedBtns = SPEEDS.map((f) => h(`button${f >= 16 ? ".warpb" : ""}`, { type: "button", "aria-pressed": "false", onclick: () => setSpeed(f) }, f >= 16 ? `${f}x Warp` : `${f}x`));
   const ccBtn = h("button.btn.small", { "aria-pressed": "true", "aria-label": "Captions" }, icon("cc"), "Captions");
-  const voiceBtn = h("button.btn.small", { "aria-pressed": "false" }, icon("speak"), "Narrate");
+  // Spoken captions only where the build recorded them; off until the visitor turns them on.
+  const hasVoice = chapters.some((c) => c.captions.some((x) => x.audio));
+  const voiceBtn = h("button.btn.small", { "aria-pressed": "false", hidden: !hasVoice }, icon("speak"), "Narrate");
   const fullBtn = h("button.btn.small", { "aria-label": "Full screen" }, icon("full"));
   const ui = h("div.ui", scrub, h("div.row", playBtn, time, h("div.speeds", { role: "group", "aria-label": "Speed" }, speedBtns), ccBtn, voiceBtn, fullBtn,
     h("a.btn.small", { href: "#/explore", style: { marginLeft: "auto" } }, "Leave the flight")));
@@ -163,7 +165,7 @@ export function mountFlyby(main, D, args) {
     else if (/^[1-6]$/.test(k)) { setSpeed(SPEEDS[Number(k) - 1]); poke(); }
     else if (k === "f") fullBtn.click();
     else if (k === "c") ccBtn.click();
-    else if (k === "n") voiceBtn.click();
+    else if (k === "n" && hasVoice) voiceBtn.click();
   };
   document.addEventListener("keydown", onKey);
   let hideT;
@@ -277,7 +279,8 @@ export function mountFlyby(main, D, args) {
         const line = c.captions.find((x) => x.segment === seg.i)?.line || "";
         caption.textContent = line;
         caption.classList.toggle("on", captionsOn && !!line);
-        if (voiceOn && line && playing && mode.factor === 1) narrator.say([line]);
+        const audio = c.captions.find((x) => x.segment === seg.i)?.audio;
+        if (voiceOn && audio && playing && mode.factor === 1) narrator.say([{ text: line, audio }]);
       }
     } else if (lastSeg) { lastSeg = null; caption.classList.remove("on"); }
     drawMini(t);
