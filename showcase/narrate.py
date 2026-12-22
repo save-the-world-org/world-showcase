@@ -10,6 +10,8 @@ import base64
 import hashlib
 import io
 import json
+import os
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -37,6 +39,25 @@ def _image_block(path: str, max_side=1024) -> dict:
                                          "data": base64.standard_b64encode(buf.getvalue()).decode()}}
 
 
+def _key(world: World):
+    """The Claude key: ANTHROPIC_API_KEY, else the Secret Manager secret world.json names
+    ("claude": {"key_secret": "<project>/<secret>", "gcloud_configuration": "<name>"}), read into this
+    process only and never printed; else None, and the SDK's own credentials apply."""
+    k = os.environ.get("ANTHROPIC_API_KEY")
+    if k:
+        return k.strip()
+    c = world.get("claude") or {}
+    if not c.get("key_secret"):
+        return None
+    project, name = c["key_secret"].split("/", 1)
+    r = subprocess.run(["gcloud", f"--configuration={c.get('gcloud_configuration', project)}", "secrets", "versions",
+                        "access", "latest", f"--secret={name}", f"--project={project}"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("words: the Claude key could not be read from Secret Manager (set ANTHROPIC_API_KEY instead)")
+    os.environ["ANTHROPIC_API_KEY"] = r.stdout.strip()  # once a run
+    return os.environ["ANTHROPIC_API_KEY"]
+
+
 class Writer:
     def __init__(self, world: World, dry_run=False):
         self.cache = world.work / "cache" / "claude"
@@ -44,11 +65,12 @@ class Writer:
         self.dry_run = dry_run
         self.spent = {"calls": 0, "cached": 0, "input_tokens": 0, "output_tokens": 0}
         self._client = None
+        self.world = world
 
     def client(self):
         if self._client is None:
             import anthropic
-            self._client = anthropic.Anthropic()
+            self._client = anthropic.Anthropic(api_key=_key(self.world)) if _key(self.world) else anthropic.Anthropic()
         return self._client
 
     def ask(self, kind: str, prompt: str, images: list[str], schema: dict) -> dict | None:
