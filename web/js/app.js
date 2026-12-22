@@ -200,7 +200,8 @@ function territory(id) {
         h("div.ctas", { style: { marginTop: "1.4rem" } },
           t.walkthrough.length ? narrBtn : null, playBtn,
           t.map_link && D.has_map ? h("a.btn", { href: t.map_link }, icon("map"), "Open in the 3D map") : null,
-          ch ? h("a.btn", { href: `#/fly/${ch.n}/${Math.floor(t.clip.t0)}` }, icon("fly"), "Fly from here")  : null))),
+          ch ? h("a.btn", { href: `#/fly/${ch.n}/${Math.floor(t.clip.t0)}` }, icon("fly"), "Fly from here")  : null,
+          t.dollhouse ? h("a.btn", { href: `#/house/${t.id}` }, icon("house"), "Dollhouse") : null))),
     h("section.section.tight", h("div.wrap.t-body",
       h("div.desc.reveal", ...paragraphs(t.description),
         t.walkthrough.length ? h("div", { style: { marginTop: "2rem" } }, h("h3", "The walk-through"), walk) : null),
@@ -266,6 +267,10 @@ async function route() {
     setNav("fly");
     const m = await import("./flyby.js");
     cleanup = m.mountFlyby(main, D, rest);
+  } else if (view === "house") {
+    setNav("territories");
+    const m = await import("./dollhouse.js");
+    cleanup = await m.mountDollhouse(main, D, decodeURIComponent(rest[0] || ""));
   } else notFound();
   main.focus({ preventScroll: true });
 }

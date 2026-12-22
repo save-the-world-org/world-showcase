@@ -6,6 +6,7 @@
  "site_repo": "save-the-world-org/my-world",
  "repo": ".",
  "footage": "~/Movies/My World Flythrough",
+ "dumps": "~/WorldShowcase/my-world/source/scan/dumps",
  "scan": "~/WorldShowcase/my-world/source/scan",
  "pins": "~/WorldShowcase/my-world/source/pins.json",
  "map_snapshot": "~/WorldShowcase/my-world/source/bluemap-web.tar",
