@@ -60,7 +60,8 @@ Nothing in the factory knows any particular world: names, words and places come 
   (`<work>/cache/claude/`), so a rebuild spends only on what changed: the first full run of six
   chapters and fifteen territories took 25 calls, about 85k tokens in and 18k out.
 - **Narration.** With `"voice": {"name": "<Gemini voice>"}` in world.json, the `voice` stage records
-  every tagline, walk-through line and caption once with Gemini's text-to-speech, cached by its words,
+  every tagline, walk-through line and caption once with Gemini's text-to-speech (or Cloud
+  Text-to-Speech's Chirp 3 HD voices, `"provider": "google-cloud"`, billed to a named project), cached by its words,
   voice and model (`<work>/cache/voice/`), and the site plays those files when a visitor turns
   narration on. Without a voice the lines show as captions and nothing is spoken: the browser's own
   voices are never used. Choose a voice by ear first: `python -m showcase.voice <world.json>

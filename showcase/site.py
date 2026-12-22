@@ -50,7 +50,8 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
     def audio(text):
         if not (v.get("name") and text):
             return None
-        rel = f"voice/{_cache_name(text, v['name'], v.get('model', MODEL))}.m4a"
+        model = f"google-cloud:{float(v.get('rate', 1.0))}" if v.get("provider") == "google-cloud" else v.get("model", MODEL)
+        rel = f"voice/{_cache_name(text, v['name'], model)}.m4a"
         return f"media/{rel}" if have(rel) else None
 
     def wallpaper(nn):
