@@ -15,6 +15,9 @@ from pathlib import Path
 
 from .config import World
 
+# The edge in front of the server refuses Python's default user agent.
+USER_AGENT = "world-showcase"
+
 
 class Reporter:
     def __init__(self, world: World):
@@ -50,7 +53,7 @@ class Reporter:
         req = urllib.request.Request(a["url"].rstrip("/") + "/admin/showcase/status", method="POST",
                                      data=json.dumps(self.state).encode(),
                                      headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
-                                              "Accept": "application/json"})
+                                              "Accept": "application/json", "User-Agent": USER_AGENT})
         try:
             urllib.request.urlopen(req, timeout=10).read()
         except Exception as e:  # the build goes on without the admin

@@ -19,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from .config import World
+from .report import USER_AGENT
 from .publish import gh
 
 
@@ -30,7 +31,7 @@ def _admin(world: World, rep, method: str, path: str, body=None, raw=False):
     req = urllib.request.Request(a["url"].rstrip("/") + path, method=method,
                                  data=json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None),
                                  headers={"Authorization": f"Bearer {tok}", "Accept": "application/json",
-                                          "Content-Type": "application/json"})
+                                          "Content-Type": "application/json", "User-Agent": USER_AGENT})
     resp = urllib.request.urlopen(req, timeout=60 if not raw else 3600)
     if raw:
         return resp
