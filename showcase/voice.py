@@ -3,6 +3,11 @@ with Gemini's text-to-speech and cached by its words, voice and model, like the 
 
 world.json:
   "voice": {"name": "Sulafat", "model": "gemini-3.8-flash-tts"}   # no "voice": the site has no speech
+  "voice": {"provider": "google-cloud", "name": "Sulafat", "rate": 0.95,
+            "project": "<project>", "gcloud_configuration": "<name>"}
+
+google-cloud is Cloud Text-to-Speech's Chirp 3 HD voices (the same names as Gemini's), billed to the
+project and authorized by gcloud's access token for that configuration, which is never printed.
 
 The key is read from the GEMINI_API_KEY environment variable, or from Google Secret Manager
 (voice.key_secret, default darkshift-preprod/gemini-api-key, through gcloud's configuration
@@ -92,6 +97,52 @@ def _fade(pcm: bytes, rate: int, ms=8) -> bytes:
     return struct.pack(f"<{len(s)}h", *s)
 
 
+def speak_cloud(token: str, project: str, text: str, voice: str, rate: float = 1.0, lang: str = "en-US"):
+    """The line spoken by Cloud Text-to-Speech, as (pcm, rate, model used)."""
+    last = None
+    for attempt in range(5):
+        body = {"input": {"text": text}, "voice": {"languageCode": lang, "name": f"{lang}-Chirp3-HD-{voice}"},
+                "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": 24000, "speakingRate": rate}}
+        req = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize", data=json.dumps(body).encode(),
+                                     method="POST", headers={"Authorization": f"Bearer {token}", "x-goog-user-project": project,
+                                                             "content-type": "application/json", "User-Agent": "world-showcase"})
+        try:
+            res = json.loads(urllib.request.urlopen(req, timeout=120).read())
+        except urllib.error.HTTPError as e:
+            last = str(e.code)
+            if e.code in (429, 500, 503):
+                time.sleep(5 * (attempt + 1))
+                continue
+            raise RuntimeError(f"Cloud Text-to-Speech answered {e.code}")
+        pcm, sr = _pcm(base64.b64decode(res["audioContent"]), "rate=24000")
+        pcm = _fade(pcm, sr)
+        if not _edges_quiet(pcm, sr):
+            last = "noise at a clip's edge"
+            continue
+        return pcm, sr, f"chirp3-hd-{voice.lower()}"
+    raise RuntimeError(f"Cloud Text-to-Speech gave no clean audio ({last})")
+
+
+def _cloud_token(v: dict) -> str:
+    r = subprocess.run(["gcloud", f"--configuration={v.get('gcloud_configuration', v['project'])}", "auth", "print-access-token"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("voice: no Google Cloud access token (gcloud auth login for that configuration)")
+    return r.stdout.strip()
+
+
+def _speaker(world: World):
+    """A function text -> (pcm, rate) for the world's voice, and the tag its cache is keyed by."""
+    v = world.get("voice") or {}
+    if v.get("provider") == "google-cloud":
+        token = _cloud_token(v)
+        rate = float(v.get("rate", 1.0))
+        return (lambda text: speak_cloud(token, v["project"], text, v["name"], rate)[:2]), f"google-cloud:{rate}"
+    key = _key(world)
+    model = v.get("model", MODEL)
+    return (lambda text: speak(key, text, v["name"], model)[:2]), model
+
+
 def speak(key: str, text: str, voice: str, model: str = MODEL):
     """The line spoken, as (pcm, rate, model used)."""
     last = None
@@ -164,7 +215,8 @@ def record(world: World, cat: dict, rep=None) -> dict:
     v = world.get("voice") or {}
     if not v.get("name"):
         return {}
-    voice, model = v["name"], v.get("model", MODEL)
+    voice = v["name"]
+    model = f"google-cloud:{float(v.get('rate', 1.0))}" if v.get("provider") == "google-cloud" else v.get("model", MODEL)
     cache = world.work / "cache" / "voice"
     out = world.work / "media" / "voice"
     out.mkdir(parents=True, exist_ok=True)
@@ -177,13 +229,13 @@ def record(world: World, cat: dict, rep=None) -> dict:
             todo.append((text, name, m4a))
     if not todo:
         return done
-    key = _key(world)
+    say, _ = _speaker(world)
 
     def one(item):
         text, name, m4a = item
         wav = cache / f"{name}.wav"
         if not wav.exists():
-            pcm, rate, _ = speak(key, text, voice, model)
+            pcm, rate = say(text)
             write_wav(wav, pcm, rate)
         return wav, m4a
 
@@ -205,11 +257,16 @@ def samples(world: World, cat: dict, territory: str, out: Path, voices=CANDIDATE
     """One territory's walk-through in each candidate voice, as WAVs to listen to before choosing."""
     t = next(t for t in cat["territories"] if t["id"] == territory)
     text = " ".join((t.get("story") or {}).get("walkthrough") or [])
-    key = _key(world)
+    v = world.get("voice") or {}
+    cloud = v.get("provider") == "google-cloud"
+    cred = _cloud_token(v) if cloud else _key(world)
     out.mkdir(parents=True, exist_ok=True)
     made = []
     for voice in voices:
-        pcm, rate, used = speak(key, text, voice, model)
+        if cloud:
+            pcm, rate, used = speak_cloud(cred, v["project"], text, voice, float(v.get("rate", 1.0)))
+        else:
+            pcm, rate, used = speak(cred, text, voice, model)
         p = out / f"{territory}-{voice.lower()}.wav"
         write_wav(p, pcm, rate)
         made.append((p, len(pcm) / 2 / rate, used))
