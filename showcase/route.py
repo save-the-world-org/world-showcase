@@ -9,8 +9,9 @@ Editions: a chapter filmed again along the same path at another time of day keep
 <chapter folder>/<edition>/raw.mov with offset.json beside it ({"offset_seconds": s}: the chapter's
 first tick is at s in the take), and optionally crop.txt (an ffmpeg crop filter) and edition.json
 ({"label": "Evening"}). world.json may say the same: "editions": {"19/sunset": {"label": "Evening",
-"crop": "crop=..."}}. The label defaults to the folder's name. Without a crop, the picture is found
-inside the take's black bars and cut to the master's own size. Each edition is encoded to the
+"crop": "crop=..."}}. The label defaults to the folder's name. Without a crop, the edition takes the
+crop the master was cut with, found by matching the master's frame inside the day take; failing
+that, the picture inside the take's black bars, cut to the master's size. Each edition is encoded to the
 master's length from that tick, so a player can cross between editions at the same moment. An
 edition joins only once its day chapter is finished (in the catalog).
 """
@@ -112,6 +113,48 @@ def _detect_crop(raw: Path, at: float, res) -> str:
     return f"crop={w}:{h}:{x}:{y}"
 
 
+def _gray(src: Path, at: float, crop: str = "") -> "np.ndarray":
+    import numpy as np
+    vf = (crop + "," if crop else "") + "format=gray"
+    r = subprocess.run(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", str(src),
+                        "-frames:v", "1", "-vf", vf, "-f", "rawvideo", "-"], capture_output=True)
+    w, h = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                    "-of", "csv=p=0", str(src)], capture_output=True, text=True).stdout.strip().split(",")[:2])
+    a = np.frombuffer(r.stdout, np.uint8)
+    return a.reshape(-1, w)[:h].astype(np.float32) if a.size >= w * h else None
+
+
+def _master_crop(world: World, c: dict) -> str:
+    """Where the master sits in the day take: its frame found in the take's frame at the same moment.
+    The edition is filmed in the same window, so it takes the same crop."""
+    import numpy as np
+    d = world.footage / c.get("folder", "")
+    master, raw = d / "master.mp4", d / "raw.mov"
+    m = re.search(r"([\d.]+)\s*s", (json.loads((d / "chapter.json").read_text()).get("files") or {}).get("raw", "")) \
+        if (d / "chapter.json").exists() else None
+    if not (master.exists() and raw.exists() and m):
+        return ""
+    at = 0.25   # the camera holds still at a chapter's first tick, so a frame or two of timing does not matter
+    a, b = _gray(master, at), _gray(raw, float(m.group(1)) + at)
+    if a is None or b is None or a.shape[0] > b.shape[0] or a.shape[1] > b.shape[1]:
+        return ""
+    k = 4
+    sa, sb = a[::k, ::k], b[::k, ::k]
+    best, by, bx = None, 0, 0
+    for y in range(0, sb.shape[0] - sa.shape[0] + 1):
+        for x in range(0, sb.shape[1] - sa.shape[1] + 1):
+            e = np.abs(sb[y:y + sa.shape[0], x:x + sa.shape[1]] - sa).mean()
+            if best is None or e < best:
+                best, by, bx = e, y, x
+    best = None
+    for y in range(max(0, by * k - 2 * k), min(b.shape[0] - a.shape[0], by * k + 2 * k) + 1):
+        for x in range(max(0, bx * k - 2 * k), min(b.shape[1] - a.shape[1], bx * k + 2 * k) + 1):
+            e = np.abs(b[y:y + a.shape[0]:2, x:x + a.shape[1]:2] - a[::2, ::2]).mean()
+            if best is None or e < best:
+                best, fy, fx = e, y, x
+    return f"crop={a.shape[1]}:{a.shape[0]}:{fx}:{fy}" if best is not None and best < 12 else ""
+
+
 def edition_renditions(world: World, r, cat: dict, out: Path):
     from .media import OUT_FMT, TAGS, VT_1080, VT_720, scale
     for e in find_editions(world, cat):
@@ -125,7 +168,7 @@ def edition_renditions(world: World, r, cat: dict, out: Path):
                 crop = stamp.read_text().strip()
             else:
                 r.wait_for_quiet()
-                crop = _detect_crop(e["raw"], e["offset"] + min(5.0, c["duration"] / 2), res)
+                crop = _master_crop(world, c) or _detect_crop(e["raw"], e["offset"] + min(5.0, c["duration"] / 2), res)
                 stamp.parent.mkdir(parents=True, exist_ok=True)
                 stamp.write_text(crop)
         pre = (crop + ",") if crop else ""
