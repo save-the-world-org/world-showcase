@@ -50,7 +50,8 @@ def read_chapters(footage: Path) -> list[dict]:
         pj = d / "path.json"
         if pj.exists():
             frames = json.loads(pj.read_text())
-            fps = c.get("fps", 60)
+            # One entry a game tick: the chapter's length says how many a second.
+            fps = max(1, round(len(frames) / tc(c["length"]))) if frames else 20
             step = max(1, fps // 2)
             def dim_at(t):
                 for s in segs:

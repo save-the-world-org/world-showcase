@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .config import World
 from .facts import facts
+from .route import editions_for, route_data
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "web"
 SERVER = Path(__file__).resolve().parent.parent / "server"
@@ -71,7 +72,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         chapters.append({
             "n": c["n"], "slug": c["slug"], "title": story.get("title") or c["title"], "logline": story.get("logline", ""),
             "captions": [cap | {"audio": audio(cap.get("line"))} for cap in story.get("captions", [])], "start": c["start"], "duration": c["duration"],
-            "src": renditions(f"film/{nn}"), "wallpaper": wallpaper(nn), "segments": segs, "glances": c["glances"], "path": c["path"],
+            "src": renditions(f"film/{nn}"), "wallpaper": wallpaper(nn), "editions": editions_for(world, media, c), "segments": segs, "glances": c["glances"], "path": c["path"],
             "poster": next((s["img"] for s in segs if s["img"] and s["kind"] in ("exterior", "aerial")), segs[0]["img"] if segs else None),
         })
     terrs = []
@@ -152,6 +153,7 @@ def build_site(world: World, cat: dict):
                 t["dollhouse"] = True
     (out / "data").mkdir(exist_ok=True)
     (out / "data" / "world.json").write_text(json.dumps(data, separators=(",", ":")))
+    (out / "data" / "route.json").write_text(json.dumps(route_data(world, cat), separators=(",", ":")))
     repo = world._path("repo")
     if repo:
         # The server that serves the site, stamped into the site's repository beside it.

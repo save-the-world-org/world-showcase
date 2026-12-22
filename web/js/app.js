@@ -161,6 +161,17 @@ function territory(id) {
     video.addEventListener("loadedmetadata", () => { video.currentTime = t.clip.t0; if (!reducedMotion()) video.play().catch(() => {}); });
     video.addEventListener("error", () => video.replaceWith(h("img", { src: pic(still, 1280), alt: t.name })));
     media.append(video);
+    // The route map for this clip's chapter: the dot follows the clip, a click goes there.
+    if (D.atlas) import("./routemap.js").then(async ({ loadRoute, routeMap }) => {
+      const R = await loadRoute();
+      if (!video.isConnected || !R.chapters[String(ch.n)]) return;
+      const m = routeMap(D, R, { chapters: [ch.n], range: [ch.start + t.clip.t0, ch.start + t.clip.t1],
+        onSeek: (ft) => { video.currentTime = ft - ch.start; video.play().catch(() => {}); } });
+      m.el.classList.add("t-map");
+      (media.closest(".t-hero") || media).append(m.el);
+      const tick = () => { if (!video.isConnected) return; m.draw(ch.start + video.currentTime); requestAnimationFrame(tick); };
+      tick();
+    });
   } else if (still) media.append(h("img", { src: pic(still, 1280), alt: t.name }));
   else media.append(h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(circle at 40% 30%, #3b2f22, #0c0a09)" } }));
 
@@ -263,6 +274,10 @@ async function route() {
     setNav("explore");
     const m = await import("./explorer.js");
     cleanup = m.mountExplorer(main, D, { tour: view === "tour" });
+  } else if (view === "trip") {
+    setNav("trip");
+    const m = await import("./trip.js");
+    cleanup = await m.mountTrip(main, D, rest);
   } else if (view === "fly") {
     setNav("fly");
     const m = await import("./flyby.js");

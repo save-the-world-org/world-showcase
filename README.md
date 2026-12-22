@@ -75,6 +75,19 @@ Nothing in the factory knows any particular world: names, words and places come 
 - **The poster.** The whole rendered map at one block a pixel, lit as relief, with the film's route
   and every place named, at 24 by 36 and 18 by 24 inches, 300 dpi, as PDF and PNG (`poster` stage).
   Download only: printing is the owner's to order.
+- **The route.** Each chapter's path.json (a point a game tick) becomes the site's `data/route.json`,
+  four points a second: maps in the flyby, a trip and each territory's clip move a dot with the film,
+  and a click on the map goes to the nearest moment the camera passed there. Nether stretches show
+  dashed at their overworld place (x8, z8).
+- **Trips.** `#/trip` picks a start place and an end place; the site plays every stretch of film
+  between them, from the first beat at the start to the last beat of that visit to the end, across
+  chapters in order, at any speed up to warp.
+- **Editions.** A chapter filmed again along the same path at another time of day goes in
+  `<chapter folder>/<edition>/raw.mov` with `offset.json` (the chapter's first tick in the take), and
+  optionally `crop.txt` and `edition.json` (`{"label": "Evening"}`; world.json's
+  `"editions": {"19/sunset": {"label": "Evening"}}` says the same). The `editions` media job encodes it
+  to the master's length from that tick (cropped to the master's size), and the flyby crossfades
+  between editions at the same moment. An edition joins once its day chapter is finished.
 - **The film.** Each chapter at 1080p60 and 720p30, and the whole film at 4x and 16x with frames
   blended into motion blur; the site plays 1x to 32x ("warp") and keeps your place across speeds.
 - **The reels.** A hero (about 70 s) and highlights (about 3 min), edited by rule: shots scored by kind
@@ -100,7 +113,7 @@ cd world-showcase
 ~/WorldShowcase/.venv/bin/python -m showcase watch ../lilys-world/world.json    # take jobs from the admin
 ```
 
-Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,hero,speed,wallpaper`), `map`, `poster`, `dollhouse`, `site`,
+Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,editions,hero,speed,wallpaper`), `map`, `poster`, `dollhouse`, `site`,
 `publish`. `--dry-run` spends nothing. Every stage is re-runnable and redoes only what changed.
 Encodes wait while a take is being filmed, run under `nice -n 19`, and go through a binary named
 `ffmpeg`.
