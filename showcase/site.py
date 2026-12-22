@@ -10,6 +10,7 @@ import shutil
 from pathlib import Path
 
 from .config import World
+from .facts import facts
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "web"
 SERVER = Path(__file__).resolve().parent.parent / "server"
@@ -20,6 +21,17 @@ def bluemap_link(at, dimension="overworld", distance=180):
         return None
     x, y, z = at
     return f"map/#world:{x}:{y}:{z}:{distance}:0.4:0.9:0:0:perspective"
+
+
+def poster_data(media: Path):
+    from .poster import SIZES
+    sizes = []
+    for key, label, *_ in SIZES:
+        files = {k: f"media/poster/poster-{key}.{k}" for k in ("pdf", "png") if (media / "poster" / f"poster-{key}.{k}").exists()}
+        if files:
+            sizes.append({"key": key, "label": label} | files)
+    prev = media / "poster" / "poster-preview.jpg"
+    return {"sizes": sizes, "preview": "media/poster/poster-preview.jpg" if prev.exists() else None} if sizes else None
 
 
 def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
@@ -40,6 +52,12 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         rel = f"voice/{_cache_name(text, v['name'], v.get('model', MODEL))}.m4a"
         return f"media/{rel}" if have(rel) else None
 
+    def wallpaper(nn):
+        idx = media / "film" / f"{nn}-frames-index.json"
+        if not (have(f"film/{nn}-frames.mjpeg") and idx.exists()):
+            return None
+        return json.loads(idx.read_text()) | {"src": f"media/film/{nn}-frames.mjpeg"}
+
     chapters = []
     shot_img = {}
     for c in cat["chapters"]:
@@ -53,7 +71,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         chapters.append({
             "n": c["n"], "slug": c["slug"], "title": story.get("title") or c["title"], "logline": story.get("logline", ""),
             "captions": [cap | {"audio": audio(cap.get("line"))} for cap in story.get("captions", [])], "start": c["start"], "duration": c["duration"],
-            "src": renditions(f"film/{nn}"), "segments": segs, "glances": c["glances"], "path": c["path"],
+            "src": renditions(f"film/{nn}"), "wallpaper": wallpaper(nn), "segments": segs, "glances": c["glances"], "path": c["path"],
             "poster": next((s["img"] for s in segs if s["img"] and s["kind"] in ("exterior", "aerial")), segs[0]["img"] if segs else None),
         })
     terrs = []
@@ -97,6 +115,8 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         "portals": cat["portals"],
         "signs": cat["signs"],
         "has_map": (world.work / "map" / "index.html").exists(),
+        "facts": facts(world, cat),
+        "poster": poster_data(media),
     }
 
 

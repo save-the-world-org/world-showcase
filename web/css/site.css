@@ -252,3 +252,16 @@ body.immersive .foot { display: none; }
   .bar nav a { font-size: .8rem; }
   .bar nav a[data-nav="territories"] { display: none; }
 }
+
+/* Big numbers, the poster and its downloads. */
+.bignums { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1.4rem 2rem; margin-top: 2rem; }
+.bignum { border-top: 1px solid var(--line); padding-top: 1rem; }
+.bignum b { display: block; font: 600 clamp(2.4rem, 5vw, 3.6rem)/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.bignum small { display: inline-block; margin-top: .35rem; color: var(--gold); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.bignum span { display: block; margin-top: .3rem; color: var(--muted); }
+.bignums.small .bignum b { font-size: clamp(1.8rem, 3.6vw, 2.6rem); }
+.poster-sec { align-items: center; }
+.poster-pic img { width: 100%; max-width: 420px; display: block; margin-left: auto; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.dl { margin-top: 1.2rem; display: grid; gap: .6rem; }
+.dlrow { display: flex; align-items: center; gap: .6rem; }
+.dlrow b { min-width: 9.5rem; font-weight: 500; }

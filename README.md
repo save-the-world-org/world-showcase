@@ -64,6 +64,16 @@ Nothing in the factory knows any particular world: names, words and places come 
   narration on. Without a voice the lines show as captions and nothing is spoken: the browser's own
   voices are never used. Choose a voice by ear first: `python -m showcase.voice <world.json>
   <territory id> <folder>` writes one walk-through in a few warm storytelling voices.
+- **By the numbers.** Rails laid by hand (rail lines that carry a powered rail, which generated
+  mineshafts never do), the ice highway the film rides in the nether, chests, torches, glass and the
+  distance the film travels, for the world and for each place, counted from the scanner's block
+  dumps (`<scan>/dumps/`) and cached in `<work>/facts.json`.
+- **Wallpapers.** Each chapter's frames at full resolution (the masters' crop, free of HUD rows and
+  bars), one a second, packed end to end in one file with an index; the player saves the nearest
+  frame with one ranged request.
+- **The poster.** The whole rendered map at one block a pixel, lit as relief, with the film's route
+  and every place named, at 24 by 36 and 18 by 24 inches, 300 dpi, as PDF and PNG (`poster` stage).
+  Download only: printing is the owner's to order.
 - **The film.** Each chapter at 1080p60 and 720p30, and the whole film at 4x and 16x with frames
   blended into motion blur; the site plays 1x to 32x ("warp") and keeps your place across speeds.
 - **The reels.** A hero (about 70 s) and highlights (about 3 min), edited by rule: shots scored by kind
@@ -84,7 +94,7 @@ cd world-showcase
 ~/WorldShowcase/.venv/bin/python -m showcase watch ../lilys-world/world.json    # take jobs from the admin
 ```
 
-Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,hero,speed`), `map`, `site`,
+Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,hero,speed,wallpaper`), `map`, `poster`, `site`,
 `publish`. `--dry-run` spends nothing. Every stage is re-runnable and redoes only what changed.
 Encodes wait while a take is being filmed, run under `nice -n 19`, and go through a binary named
 `ffmpeg`.

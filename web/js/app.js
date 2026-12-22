@@ -1,4 +1,5 @@
 // The site: one page, routed by the address's hash. Everything it shows comes from data/world.json.
+import { worldFacts, placeFacts, posterSection } from "./extras.js";
 import { h, icon, pic, coords, blockName, paragraphs, narrator, voiced, observeReveal, reducedMotion, bigScreen, toast } from "./util.js";
 
 const main = document.getElementById("main");
@@ -88,6 +89,7 @@ function home() {
     h("section.section.tight", h("div.wrap",
       h("div.reveal", h("div.eyebrow", "The territories"), h("h2", `${D.territories.length} places to know`)),
       h("div.grid", D.territories.map(terrCard)))),
+    worldFacts(D),
     D.film.chapters.length ? h("section.section", h("div.wrap",
       h("div.split",
         h("div.reveal", h("div.eyebrow", "The flight"), h("h2", "One continuous journey"),
@@ -102,6 +104,7 @@ function home() {
       h("div.eyebrow", "Every block"), h("h2", "The 3D map"),
       h("p.muted", "The whole world, block for block, kept as it was. Fly anywhere, look inside anything, and it stays here even when the server is gone."),
       h("a.btn", { href: "map/" }, icon("map"), "Open the 3D map"))) : null,
+    posterSection(D),
   );
   main.replaceChildren(page);
   observeReveal(main);
@@ -208,6 +211,7 @@ function territory(id) {
           t.pins.length ? h("div", h("b", "Named here: "), t.pins.map((p) => p.label).join(", ")) : null,
           ch ? h("div", h("b", "In the film: "), `chapter ${ch.n}, ${ch.title}`) : null,
           top.length ? h("div", h("b", "Built mostly of:"), h("div.chips", top.slice(0, 6).map((b) => h("span.chip", b)))) : null)))),
+    placeFacts(D, t),
     uniq.length ? h("section.section.tight", h("div.wrap",
       h("h2.reveal", "Pictures"),
       h("div.gallery", uniq.map((s, i) => h("button.reveal", { onclick: () => lightbox(uniq, i), "aria-label": `Enlarge: ${s.place}` },
