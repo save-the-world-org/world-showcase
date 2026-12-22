@@ -139,7 +139,17 @@ def build_site(world: World, cat: dict):
     atlas = world.work / "atlas"
     if atlas.exists():
         shutil.copytree(atlas, out / "atlas", dirs_exist_ok=True)
+    # Dollhouses, where the dollhouse stage made them.
+    houses = world.work / "dollhouse"
+    if (houses / "index.json").exists():
+        shutil.rmtree(out / "data" / "dollhouse", ignore_errors=True)
+        shutil.copytree(houses, out / "data" / "dollhouse")
     data = web_data(world, cat, world.work / "media", img)
+    if (houses / "index.json").exists():
+        index = json.loads((houses / "index.json").read_text())
+        for t in data["territories"]:
+            if t["id"] in index:
+                t["dollhouse"] = True
     (out / "data").mkdir(exist_ok=True)
     (out / "data" / "world.json").write_text(json.dumps(data, separators=(",", ":")))
     repo = world._path("repo")

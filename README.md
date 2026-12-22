@@ -15,6 +15,7 @@ footage/NN-slug/chapter.json  ->  catalog   chapters, places, signs, builds, por
 scan: builds, signs, portals      |          walk-through and the film's captions        site/img, site/atlas
 map pins (places, signs)          media     chapter films, 4x and 16x speed, reels      media.json -> release assets
 BlueMap's rendered web map        map       the 3D map kept static, the atlas + relief  main.go: the server
+                                  dollhouse each house greedy-meshed, roof cut away       site/data/dollhouse
                                   site      assembled from web/ and the data
                                   publish   media to the release, media.json listed
 ```
@@ -80,6 +81,11 @@ Nothing in the factory knows any particular world: names, words and places come 
   (aerials, exteriors, portals first) and by territory, spread across the world, cut from the masters,
   graded, with lower thirds, dissolves and title cards. No music: music ships only once the owner has
   heard it, so a draft is kept beside the reels as `<name>-music-draft.*` and never muxed in.
+- **Dollhouses.** Each territory with a player build that a block dump covers gets a 3D model of its
+  house, at most 97 blocks across: blocks greedy-meshed into a few thousand quads of flat colors
+  (20 to 70 KB gzipped), the roof cut away by a slider, the film's route through it as a glowing line,
+  and the house's clip beside it moving a marker along the route. Needs world.json `"dumps"`: the
+  scanner's block dumps (`scan dump <world> overworld x0 y0 z0 x1 y1 z1 out.json`).
 - **The map.** BlueMap's rendered map, kept static and served at `/map/`, and an atlas drawn from its
   low-resolution tiles (color lit by a hillshade, with a height image) for the site's own 3D explorer.
 - **Video format.** H.264 in MP4, yuv420p, tv range, BT.709, faststart: QuickTime and every browser.
@@ -94,7 +100,7 @@ cd world-showcase
 ~/WorldShowcase/.venv/bin/python -m showcase watch ../lilys-world/world.json    # take jobs from the admin
 ```
 
-Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,hero,speed,wallpaper`), `map`, `poster`, `site`,
+Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,hero,speed,wallpaper`), `map`, `poster`, `dollhouse`, `site`,
 `publish`. `--dry-run` spends nothing. Every stage is re-runnable and redoes only what changed.
 Encodes wait while a take is being filmed, run under `nice -n 19`, and go through a binary named
 `ffmpeg`.

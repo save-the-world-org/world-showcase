@@ -7,6 +7,7 @@ Stages, each re-runnable, each picking up where the last run left off:
   media     encode chapter renditions, speed versions, the hero reel and stills (waits out takes)
   map       unpack the map snapshot, build the atlas and the territory models
   poster    the printable world poster, PDF and PNG at 300 dpi
+  dollhouse mesh each house's blocks for its dollhouse view, roof cut away (needs world.json "dumps")
   site      assemble the site into the world's site directory
   publish   upload media to the release store and write the media manifest
   build     all of the above in order
@@ -22,7 +23,7 @@ from .config import World
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="showcase", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["catalog", "words", "voice", "media", "map", "poster", "site", "publish", "build", "watch"])
+    ap.add_argument("stage", choices=["catalog", "words", "voice", "media", "map", "poster", "dollhouse", "site", "publish", "build", "watch"])
     ap.add_argument("world")
     ap.add_argument("--dry-run", action="store_true", help="spend nothing: no Claude calls, no encodes, no uploads")
     ap.add_argument("--only", help="media: only these jobs (comma-separated name prefixes)")
@@ -71,6 +72,11 @@ def main(argv=None):
         rep.step("poster", "Drawing the world poster")
         posters(world, load(), world.work / "map", rep)
 
+    def dollhouse():
+        from .dollhouse import build as run
+        rep.step("dollhouse", "Meshing each house for its dollhouse view")
+        run(world, load())
+
     def site():
         from .site import build_site
         rep.step("site", "Assembling the site")
@@ -81,14 +87,14 @@ def main(argv=None):
         rep.step("publish", "Uploading the media")
         run(world, dry_run=a.dry_run)
 
-    stages = {"catalog": catalog, "words": words, "voice": voice, "media": media, "map": mapstage, "poster": poster, "site": site, "publish": publish}
+    stages = {"catalog": catalog, "words": words, "voice": voice, "media": media, "map": mapstage, "poster": poster, "dollhouse": dollhouse, "site": site, "publish": publish}
     try:
         if a.stage == "build":
-            for s in ("catalog", "words", "voice", "media", "map", "poster", "site", "publish"):
+            for s in ("catalog", "words", "voice", "media", "map", "poster", "dollhouse", "site", "publish"):
                 stages[s]()
         elif a.stage == "watch":
             from .watch import watch
-            watch(world, lambda: [stages[s]() for s in ("catalog", "words", "voice", "media", "map", "poster", "site", "publish")], rep)
+            watch(world, lambda: [stages[s]() for s in ("catalog", "words", "voice", "media", "map", "poster", "dollhouse", "site", "publish")], rep)
         else:
             stages[a.stage]()
         rep.done()

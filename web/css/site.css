@@ -265,3 +265,11 @@ body.immersive .foot { display: none; }
 .dl { margin-top: 1.2rem; display: grid; gap: .6rem; }
 .dlrow { display: flex; align-items: center; gap: .6rem; }
 .dlrow b { min-width: 9.5rem; font-weight: 500; }
+
+/* The dollhouse view. */
+.dollhouse .cut { display: flex; align-items: center; gap: .7rem; font-size: .85rem; color: var(--muted); margin: 0 0 .9rem; }
+.dollhouse .cut input { flex: 1; accent-color: var(--gold); }
+.dh-video { right: var(--pad); bottom: var(--pad); width: min(420px, 42vw); padding: .5rem; }
+.dh-video video { width: 100%; display: block; border-radius: 10px; background: #000; }
+.dh-cap { font-size: .78rem; color: var(--muted); padding: .45rem .3rem .1rem; }
+@media (max-width: 640px) { .dh-video { left: var(--pad); width: auto; bottom: .8rem; } .dollhouse .head p { display: none; } }
