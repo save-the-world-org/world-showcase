@@ -273,3 +273,28 @@ body.immersive .foot { display: none; }
 .dh-video video { width: 100%; display: block; border-radius: 10px; background: #000; }
 .dh-cap { font-size: .78rem; color: var(--muted); padding: .45rem .3rem .1rem; }
 @media (max-width: 640px) { .dh-video { left: var(--pad); width: auto; bottom: .8rem; } .dollhouse .head p { display: none; } }
+
+/* Route map: the film's route on the atlas, a dot that follows it, a click that seeks */
+.routemap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #0e0c0b; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.routemap-canvas { display: block; width: 100%; aspect-ratio: 1; }
+.routemap-big { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.55); color: #eee; cursor: pointer; }
+.routemap-big svg { width: 16px; height: 16px; fill: currentColor; }
+.routemap.big { position: fixed; z-index: 30; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(86vh, 92vw); }
+.fly .mapslot { min-height: 10px; }
+.t-hero .routemap.t-map { position: absolute; right: var(--pad); bottom: 1.5rem; width: 200px; z-index: 5; }
+.t-hero .routemap.t-map.big { position: fixed; right: auto; bottom: auto; width: min(86vh, 92vw); z-index: 30; }
+@media (max-width: 760px) { .t-hero .routemap.t-map { width: 120px; top: 5rem; bottom: auto; } }
+
+/* Editions: the new time of day fades in over the old */
+.fly .stage.xfade video { transition: opacity 1.2s ease; }
+.fly video.over { z-index: 1; }
+
+/* Plan a trip */
+.trip-form { display: grid; grid-template-columns: auto 1fr; gap: .8rem 1rem; align-items: center; margin: 2rem 0 1rem; }
+.trip-form select { font: inherit; padding: .6em .8em; border-radius: 10px; border: 1px solid var(--line); background: #15110e; color: var(--text); }
+.trip-form .label { color: var(--muted); }
+.trip-info { color: var(--muted); min-height: 3em; }
+.fly .trip-end { z-index: 6; background: rgba(0,0,0,.6); color: var(--text); }
+.fly .trip-end .ctas { display: flex; gap: .8rem; justify-content: center; margin-top: 1rem; }
+
+[hidden] { display: none !important; }

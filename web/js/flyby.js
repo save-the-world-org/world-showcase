@@ -1,13 +1,15 @@
 // The flyby: every chapter played back to back as one film, at speeds from normal to warp.
 // Normal and double speed play the chapter files in turn; faster speeds switch to the film's
 // sped-up versions (made with blended frames) where they exist, keeping the place in the journey.
-import { h, icon, fmtTime, narrator, reducedMotion, bigScreen, atlasUV, toast } from "./util.js";
+import { h, icon, fmtTime, narrator, reducedMotion, bigScreen, toast } from "./util.js";
 import { wallpaperButton } from "./extras.js";
+import { loadRoute, routeMap } from "./routemap.js";
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 const MAX_RATE = 4;
 
-export function mountFlyby(main, D, args) {
+// opts.range: [t0, t1] in film time, for a trip: play only that stretch, then stop.
+export function mountFlyby(main, D, args, opts = {}) {
   const chapters = D.film.chapters.filter((c) => c.src);
   if (!chapters.length) {
     main.replaceChildren(h("div.fly", h("div.notice", h("div",
@@ -16,8 +18,15 @@ export function mountFlyby(main, D, args) {
     return () => {};
   }
   const total = D.film.duration;
+  const range = opts.range || null;
+  const lo = range ? range[0] : 0, hi = range ? range[1] : total;
   const q = bigScreen() ? "1080" : "720";
   const srcOf = (r) => r && (r[q] || r["720"] || r["1080"]);
+  // Editions: a chapter filmed again at another time of day, frame for frame along the same path.
+  const editionNames = [...new Set(chapters.flatMap((c) => Object.keys(c.editions || {})))];
+  let edition = null;   // null: the chapter as first filmed
+  const editionLabel = (e) => chapters.find((c) => c.editions?.[e]?.label)?.editions[e].label || e[0].toUpperCase() + e.slice(1);
+  const chapterSrc = (c) => srcOf((edition && c.editions?.[edition]) || c.src);
   const files = D.film.speeds || {};
 
   document.body.classList.add("immersive", "show-ui");
@@ -33,8 +42,9 @@ export function mountFlyby(main, D, args) {
   const chTitle = h("div.chapter-title");
   const fill = h("div.fill"), knob = h("div.knob");
   const track = h("div.track", fill);
-  const scrub = h("div.scrub", { role: "slider", tabindex: "0", "aria-label": "Position in the film", "aria-valuemin": "0", "aria-valuemax": String(Math.round(total)) },
-    track, ...D.film.chapters.slice(1).map((c) => h("div.tick", { style: { left: `${(c.start / total) * 100}%` } })), knob);
+  const span = hi - lo;
+  const scrub = h("div.scrub", { role: "slider", tabindex: "0", "aria-label": range ? "Position in the trip" : "Position in the film", "aria-valuemin": "0", "aria-valuemax": String(Math.round(span)) },
+    track, ...D.film.chapters.filter((c) => c.start > lo && c.start < hi).map((c) => h("div.tick", { style: { left: `${((c.start - lo) / span) * 100}%` } })), knob);
   const time = h("span.time", "0:00");
   const playBtn = h("button.btn.small", { "aria-label": "Pause" }, icon("pause"));
   const speedBtns = SPEEDS.map((f) => h(`button${f >= 16 ? ".warpb" : ""}`, { type: "button", "aria-pressed": "false", onclick: () => setSpeed(f) }, f >= 16 ? `${f}x Warp` : `${f}x`));
@@ -43,12 +53,20 @@ export function mountFlyby(main, D, args) {
   const hasVoice = chapters.some((c) => c.captions.some((x) => x.audio));
   const voiceBtn = h("button.btn.small", { "aria-pressed": "false", hidden: !hasVoice }, icon("speak"), "Narrate");
   const fullBtn = h("button.btn.small", { "aria-label": "Full screen" }, icon("full"));
-  const ui = h("div.ui", scrub, h("div.row", playBtn, time, h("div.speeds", { role: "group", "aria-label": "Speed" }, speedBtns), ccBtn, voiceBtn, wallpaperButton(D, () => { const t = filmTimeNow(), k = chapterAt(t); return [chapters[k]?.n, t - (chapters[k]?.start || 0)]; }), fullBtn,
-    h("a.btn.small", { href: "#/explore", style: { marginLeft: "auto" } }, "Leave the flight")));
-  const mini = h("canvas.minimap", { width: 500, height: 500, "aria-label": "Where the camera is on the world's map", role: "img" });
-  const list = h("div.chlist", D.film.chapters.map((c) => h("button", { type: "button", disabled: !c.src, onclick: () => seek(c.start + 0.01, true) }, h("span", String(c.n).padStart(2, "0")), c.title)));
-  const side = h("div.side", D.atlas ? mini : null, list);
-  const root = h("div.fly", stage, warpCanvas, h("div.vignette"), caption, speedo, chTitle, side, ui);
+  const edBtns = editionNames.length ? [null, ...editionNames].map((e) => h("button", { type: "button", "aria-pressed": String(e === null), onclick: () => setEdition(e) }, e === null ? "Day" : editionLabel(e))) : [];
+  const edGroup = edBtns.length ? h("div.speeds.editions", { role: "group", "aria-label": "Time of day" }, edBtns) : null;
+  const ui = h("div.ui", scrub, h("div.row", playBtn, time, h("div.speeds", { role: "group", "aria-label": "Speed" }, speedBtns), edGroup, ccBtn, voiceBtn, wallpaperButton(D, () => { const t = filmTimeNow(), k = chapterAt(t); return [chapters[k]?.n, t - (chapters[k]?.start || 0)]; }), fullBtn,
+    h("a.btn.small", { href: range ? "#/trip" : "#/explore", style: { marginLeft: "auto" } }, range ? "Plan another trip" : "Leave the flight")));
+  const inTrip = (c) => !range || (c.start + c.duration > lo && c.start < hi);
+  const list = h("div.chlist", D.film.chapters.filter(inTrip).map((c) => h("button", { type: "button", disabled: !c.src, onclick: () => seek(Math.max(lo, c.start) + 0.01, true) }, h("span", String(c.n).padStart(2, "0")), c.title)));
+  const mapSlot = h("div.mapslot");
+  const side = h("div.side", mapSlot, list);
+  const endCard = h("div.notice.trip-end", { hidden: true }, h("div",
+    h("h2", opts.title ? `You have arrived: ${opts.title.split(" to ").pop()}` : "The end of the trip"),
+    h("p", "Every stretch of the film between the two places, played in order."),
+    h("div.ctas", h("button.btn", { type: "button", onclick: () => { endCard.hidden = true; playing = true; seek(lo + 0.01, true); playBtn.replaceChildren(icon("pause")); } }, icon("play"), "Play it again"),
+      h("a.btn", { href: "#/trip" }, "Plan another trip"))));
+  const root = h("div.fly", stage, warpCanvas, h("div.vignette"), caption, speedo, chTitle, side, ui, endCard);
   main.replaceChildren(root);
 
   // State.
@@ -82,11 +100,11 @@ export function mountFlyby(main, D, args) {
     const other = vids[1 - active];
     const n = chapters[chIdx + 1];
     if (mode.file || !n) { other.removeAttribute("src"); other.load(); return; }
-    const src = srcOf(n.src);
+    const src = chapterSrc(n);
     if (other.getAttribute("src") !== src) { other.src = src; other.preload = "auto"; other.load(); }
   }
   function seek(t, fromUser) {
-    t = Math.max(0, Math.min(total - 0.05, t));
+    t = Math.max(lo, Math.min(hi - 0.05, t));
     const v = vids[active];
     if (mode.file) {
       const at = t / Number(mode.file);
@@ -97,7 +115,7 @@ export function mountFlyby(main, D, args) {
       const c = chapters[k];
       chIdx = k;
       const at = t - c.start;
-      load(v, srcOf(c.src), at > 0 && at < c.duration - 0.2 ? at : 0, () => { if (playing) v.play().catch(() => {}); });
+      load(v, chapterSrc(c), at > 0 && at < c.duration - 0.2 ? at : 0, () => { if (playing) v.play().catch(() => {}); });
       preloadNext();
     }
     if (fromUser) { lastSeg = null; narrator.stop(); }
@@ -129,6 +147,7 @@ export function mountFlyby(main, D, args) {
   }
   function togglePlay() {
     playing = !playing;
+    if (playing && range && filmTimeNow() >= hi - 0.1) { endCard.hidden = true; seek(lo + 0.01, true); }
     const v = vids[active];
     if (playing) v.play().catch(() => {}); else { v.pause(); narrator.stop(); }
     playBtn.replaceChildren(icon(playing ? "pause" : "play")); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
@@ -142,7 +161,7 @@ export function mountFlyby(main, D, args) {
     if (chIdx + 1 >= chapters.length) { playing = false; playBtn.replaceChildren(icon("play")); return; }
     chIdx++;
     const next = vids[1 - active];
-    const src = srcOf(chapters[chIdx].src);
+    const src = chapterSrc(chapters[chIdx]);
     const start = () => { next.playbackRate = mode.rate; next.currentTime = 0; next.play().catch(() => {}); show(1 - active); v.pause(); preloadNext(); };
     if (next.getAttribute("src") === src && next.readyState >= 2) start();
     else { next.src = src; next.addEventListener("loadeddata", start, { once: true }); next.load(); }
@@ -153,7 +172,7 @@ export function mountFlyby(main, D, args) {
   ccBtn.onclick = () => { captionsOn = !captionsOn; ccBtn.setAttribute("aria-pressed", String(captionsOn)); if (!captionsOn) caption.classList.remove("on"); };
   voiceBtn.onclick = () => { voiceOn = !voiceOn; voiceBtn.setAttribute("aria-pressed", String(voiceOn)); if (!voiceOn) narrator.stop(); lastSeg = null; };
   fullBtn.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.().catch(() => {}));
-  const scrubTo = (e) => { const r = track.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * total, true); };
+  const scrubTo = (e) => { const r = track.getBoundingClientRect(); seek(lo + ((e.clientX - r.left) / r.width) * span, true); };
   scrub.addEventListener("pointerdown", (e) => { scrub.setPointerCapture(e.pointerId); scrubTo(e); const mv = (ev) => scrubTo(ev); scrub.addEventListener("pointermove", mv); scrub.addEventListener("pointerup", () => scrub.removeEventListener("pointermove", mv), { once: true }); });
   const onKey = (e) => {
     if (e.target.closest?.("input, textarea")) return;
@@ -174,61 +193,43 @@ export function mountFlyby(main, D, args) {
   root.addEventListener("pointermove", poke); root.addEventListener("touchstart", poke, { passive: true });
   stage.addEventListener("click", togglePlay);
 
-  // The minimap: the atlas cropped to the route, the route drawn on it, and a dot.
-  let miniBase = null, miniTx = null;
-  if (D.atlas) {
-    const img = new Image();
-    img.onload = () => {
-      const pts = [];
-      for (const c of D.film.chapters) for (const p of c.path) pts.push(atlasUV(D.atlas, p[0], p[2], p[4]));
-      for (const t of D.territories) if (t.map_xz) pts.push(atlasUV(D.atlas, t.map_xz[0], t.map_xz[1], false));
-      let u0 = Math.min(...pts.map((p) => p[0])), u1 = Math.max(...pts.map((p) => p[0])), v0 = Math.min(...pts.map((p) => p[1])), v1 = Math.max(...pts.map((p) => p[1]));
-      const span = Math.max(u1 - u0, v1 - v0) * 1.12 + 0.02, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
-      const iw = img.naturalWidth, ih = img.naturalHeight, side = Math.max(span * iw, span * ih);
-      const sx = cu * iw - side / 2, sy = cv * ih - side / 2;
-      miniTx = (u, v) => [((u * iw - sx) / side) * 500, ((v * ih - sy) / side) * 500];
-      const c = document.createElement("canvas"); c.width = c.height = 500;
-      const g = c.getContext("2d");
-      g.fillStyle = "#0e0c0b"; g.fillRect(0, 0, 500, 500);
-      g.drawImage(img, sx, sy, side, side, 0, 0, 500, 500);
-      g.fillStyle = "rgba(10,8,6,.25)"; g.fillRect(0, 0, 500, 500);
-      g.lineJoin = g.lineCap = "round";
-      for (const ch of D.film.chapters) {
-        let prev = null;
-        for (const p of ch.path) {
-          const [x, y] = miniTx(...atlasUV(D.atlas, p[0], p[2], p[4]));
-          if (prev && prev[2] === p[4]) {
-            g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y);
-            g.setLineDash(p[4] ? [5, 5] : []); g.strokeStyle = p[4] ? "rgba(255,112,72,.85)" : "rgba(255,197,111,.9)"; g.lineWidth = p[4] ? 2 : 2.5; g.stroke();
-          }
-          prev = [x, y, p[4]];
-        }
-      }
-      g.setLineDash([]);
-      for (const t of D.territories) if (t.map_xz) {
-        const [x, y] = miniTx(...atlasUV(D.atlas, t.map_xz[0], t.map_xz[1], false));
-        g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill();
-      }
-      miniBase = c;
+  // The route map: a dot follows the film; a click goes to the nearest moment the camera passed there.
+  let map = null;
+  loadRoute().then((R) => {
+    if (disposed || !D.atlas) return;
+    map = routeMap(D, R, { range, onSeek: (t) => { seek(t, true); poke(); } });
+    mapSlot.append(map.el);
+  });
+  const drawMini = (t) => map?.draw(t);
+
+  // Editions: the other video takes the same moment in the chosen edition and fades in over this one.
+  function setEdition(e) {
+    if (e === edition) return;
+    edition = e;
+    edBtns.forEach((b, i) => b.setAttribute("aria-pressed", String([null, ...editionNames][i] === e)));
+    if (mode.file) { toast("Times of day play at normal and double speed"); return; }
+    const c = chapters[chIdx];
+    const cur = vids[active], nxt = vids[1 - active];
+    const src = chapterSrc(c);
+    if (cur.getAttribute("src") === src) return;
+    if (!(c.editions?.[e] || e === null)) toast("This chapter has not been filmed at that time of day yet");
+    if (cur.duration && cur.currentTime > cur.duration - 1.5) return;   // the next chapter picks it up
+    nxt.classList.remove("live");
+    nxt.src = src; nxt.playbackRate = mode.rate; nxt.load();
+    let synced = false;
+    nxt.addEventListener("loadedmetadata", () => { nxt.currentTime = cur.currentTime + (playing ? 0.25 : 0); }, { once: true });
+    const onSeeked = () => {
+      if (!synced && playing && Math.abs(nxt.currentTime - cur.currentTime) > 0.08) { synced = true; nxt.currentTime = cur.currentTime + 0.15; return; }
+      nxt.removeEventListener("seeked", onSeeked);
+      const go = () => {
+        stage.classList.add("xfade");
+        nxt.classList.add("live", "over");
+        active = 1 - active;
+        setTimeout(() => { cur.classList.remove("live"); nxt.classList.remove("over"); stage.classList.remove("xfade"); cur.pause(); preloadNext(); }, 1300);
+      };
+      if (playing) nxt.play().then(go).catch(go); else go();
     };
-    img.src = D.atlas.img;
-  }
-  const mg = mini.getContext?.("2d");
-  function drawMini(t) {
-    if (!mg || !miniBase) return;
-    mg.drawImage(miniBase, 0, 0);
-    const c = D.film.chapters.find((c) => t >= c.start && t < c.start + c.duration) || D.film.chapters[D.film.chapters.length - 1];
-    if (!c?.path.length) return;
-    const lt = t - c.start;
-    let k = c.path.findIndex((p) => p[3] > lt);
-    if (k < 0) k = c.path.length - 1;
-    const a = c.path[Math.max(0, k - 1)], b = c.path[k];
-    const f = b[3] > a[3] ? Math.min(1, Math.max(0, (lt - a[3]) / (b[3] - a[3]))) : 0;
-    const [x, y] = miniTx(...atlasUV(D.atlas, a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f, b[4]));
-    const glow = mg.createRadialGradient(x, y, 0, x, y, 18);
-    glow.addColorStop(0, "rgba(255,240,200,.95)"); glow.addColorStop(1, "rgba(255,180,90,0)");
-    mg.fillStyle = glow; mg.beginPath(); mg.arc(x, y, 18, 0, Math.PI * 2); mg.fill();
-    mg.fillStyle = "#fff"; mg.beginPath(); mg.arc(x, y, 4.5, 0, Math.PI * 2); mg.fill();
+    nxt.addEventListener("seeked", onSeeked);
   }
 
   // Warp: streaks rushing out from the center.
@@ -261,10 +262,13 @@ export function mountFlyby(main, D, args) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(64, now - lastNow); lastNow = now;
     const t = filmTimeNow();
-    const pct = Math.min(100, (t / total) * 100);
+    if (range && playing && t >= hi - 0.05) {
+      playing = false; vids[active].pause(); playBtn.replaceChildren(icon("play")); endCard.hidden = false;
+    }
+    const pct = Math.max(0, Math.min(100, ((t - lo) / span) * 100));
     fill.style.width = `${pct}%`; knob.style.left = `${pct}%`;
-    scrub.setAttribute("aria-valuenow", String(Math.round(t))); scrub.setAttribute("aria-valuetext", fmtTime(t));
-    time.textContent = `${fmtTime(t)} / ${fmtTime(total)}`;
+    scrub.setAttribute("aria-valuenow", String(Math.round(t - lo))); scrub.setAttribute("aria-valuetext", fmtTime(t - lo));
+    time.textContent = `${fmtTime(Math.max(0, t - lo))} / ${fmtTime(span)}`;
     const c = D.film.chapters.find((c) => t >= c.start && t < c.start + c.duration);
     if (c && c !== lastCh) {
       lastCh = c;
@@ -289,8 +293,9 @@ export function mountFlyby(main, D, args) {
   }
 
   // Start where the address says.
-  let startT = 0, startSpeed = 1;
-  if (args[0] === "warp") startSpeed = 16;
+  let startT = lo, startSpeed = Number(opts.speed) || 1;
+  if (range) startT = lo + 0.01;
+  else if (args[0] === "warp") startSpeed = 16;
   else if (args[0]) {
     const c = D.film.chapters.find((c) => String(c.n) === args[0]);
     if (c) startT = c.start + (Number(args[1]) || 0) + 0.01;

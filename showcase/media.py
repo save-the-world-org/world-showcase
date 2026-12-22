@@ -4,6 +4,7 @@ Every video is H.264 in MP4, yuv420p, tv range, BT.709, with the index at the fr
 it plays in QuickTime and every browser. Each comes in 1080p and 720p.
 
 - film/NN-{1080,720}.mp4   each chapter, for normal speed and for a territory's clip
+- film/NN-<edition>-*      a chapter filmed again at another time of day, aligned to the master
 - film/x4-*, film/x16-*    the whole film sped up, with frames blended into motion blur
 - hero-*, highlights-*     the reels the hero module cuts from the chapters' beats
 - img/                     stills and posters, resized for the web
@@ -189,6 +190,9 @@ def media(world: World, cat: dict, dry_run=False, only=None, progress=None):
         pictures(world, cat, world.work / "img")
     if want("film"):
         chapter_renditions(r, cat, out)
+    if want("editions"):
+        from .route import edition_renditions
+        edition_renditions(world, r, cat, out)
     if want("hero"):
         from .hero import reels
         reels(world, cat, r, out)
