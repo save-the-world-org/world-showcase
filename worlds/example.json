@@ -1,0 +1,17 @@
+{
+ "id": "my-world",
+ "title": "My World",
+ "domain": "my.world",
+ "public_url": "https://my.world/",
+ "site_repo": "save-the-world-org/my-world",
+ "repo": ".",
+ "footage": "~/Movies/My World Flythrough",
+ "scan": "~/WorldShowcase/my-world/source/scan",
+ "pins": "~/WorldShowcase/my-world/source/pins.json",
+ "map_snapshot": "~/WorldShowcase/my-world/source/bluemap-web.tar",
+ "map_from_admin": true,
+ "admin": {"url": "https://my-server.example.org", "token_file": "~/.secrets/my-server-admin-token"},
+ "work": "~/WorldShowcase/my-world",
+ "busy_if_running": "fly/rec",
+ "reels": {"hero_seconds": 70, "highlights_seconds": 180}
+}
