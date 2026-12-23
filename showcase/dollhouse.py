@@ -9,7 +9,9 @@ of one color merged into rectangles), so a house is a few thousand quads, and st
 
 world.json:
   "dumps": "<folder of block dumps>"   # the scanner's dumps: {origin, size, palette, blocks}
-  "dollhouse": {"half": 48, "below": 12, "above": 48}
+  "dollhouse": {"half": 48, "below": 12, "above": 48, "places": ["<id>", ...]}
+
+"places" names places with no player build (a pin alone) that should still get one.
 
 A dump's dimension is its own "dimension" field, else its folder's name (the_nether, the_end), else
 a file name starting nether or end, else the overworld.
@@ -235,8 +237,9 @@ def build(world: World, cat: dict):
     dumps = Dumps(folder)
     out.mkdir(parents=True, exist_ok=True)
     index = {}
+    also = set(cfg.get("places", []))  # places with no player build that should get one when a dump covers them
     for t in cat["territories"]:
-        if not t.get("builds"):
+        if not t.get("builds") and t["id"] not in also:
             continue
         ax, ay, az = t["anchor"]
         fx0, fz0, fx1, fz1 = t["footprint"]
