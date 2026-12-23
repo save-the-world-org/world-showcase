@@ -3,7 +3,7 @@
  "title": "My World",
  "domain": "my.world",
  "public_url": "https://my.world/",
- "site_repo": "save-the-world-org/my-world",
+ "site_repo": "my-org/my-world",
  "repo": ".",
  "footage": "~/Movies/My World Flythrough",
  "dumps": "~/WorldShowcase/my-world/source/scan/dumps",

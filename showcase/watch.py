@@ -1,6 +1,6 @@
 """The worker: takes showcase jobs from the world server's admin and runs them.
 
-The admin (minecraft-server's Showcase section) is where a person asks for a build or a publish and
+The admin (the world server's Showcase section) is where a person asks for a build or a publish and
 watches it. The work runs here, where the footage, ffmpeg and the Claude key are:
 
   build    fetch the map snapshot and pins from the admin, then catalog, words, media, map, site,

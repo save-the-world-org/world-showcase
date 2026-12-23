@@ -154,3 +154,46 @@ func TestVideoPassesThroughWithItsRange(t *testing.T) {
 		t.Fatalf("unlisted: %d", r.StatusCode)
 	}
 }
+
+func TestPrivateReleaseAssetWithToken(t *testing.T) {
+	body := []byte("private film bytes")
+	var store *httptest.Server
+	store = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/repos/o/r/releases/tags/media":
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				http.Error(w, "no", 401)
+				return
+			}
+			w.Write([]byte(`{"id": 7}`))
+		case r.URL.Path == "/repos/o/r/releases/7/assets":
+			w.Write([]byte(`[{"name": "film-1-abc.mp4", "url": "` + store.URL + `/repos/o/r/releases/assets/99"}]`))
+		case r.URL.Path == "/repos/o/r/releases/assets/99":
+			if r.Header.Get("Authorization") != "Bearer tok" || r.Header.Get("Accept") != "application/octet-stream" {
+				http.Error(w, "no", 401)
+				return
+			}
+			http.Redirect(w, r, store.URL+"/signed/film", http.StatusFound)
+		case r.URL.Path == "/signed/film":
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer store.Close()
+	apiBase = store.URL
+	t.Setenv("MEDIA_TOKEN", "tok")
+	m := Manifest{Files: []File{{Path: "media/film/1.mp4", URL: "https://github.com/o/r/releases/download/media/film-1-abc.mp4", SHA256: sum(body)}}}
+	srv := httptest.NewServer(handler(fstest.MapFS{}, t.TempDir(), m))
+	defer srv.Close()
+	req, _ := http.NewRequest("GET", srv.URL+"/media/film/1.mp4", nil)
+	req.Header.Set("Range", "bytes=8-11")
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(r.Body)
+	if r.StatusCode != 206 || string(b) != "film" {
+		t.Fatalf("got %d %q", r.StatusCode, b)
+	}
+}

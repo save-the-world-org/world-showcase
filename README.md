@@ -4,8 +4,10 @@ A factory for Minecraft world showcase sites. A world goes in; a static map, a c
 territories, their stories, films and a site come out. The site is a keepsake: it works with the game
 server gone, and every film and the map are downloadable from the site repository's release.
 
-The first site it made is [lilys.world](https://lilys.world/) (repository
-[save-the-world-org/lilys-world](https://github.com/save-the-world-org/lilys-world)).
+Each world's site lives in a repository of its own, its instance: the site, its server, its
+`world.json` (where the footage, scan and map are, the voice, the admin to report to) and the
+`media.json` that lists its films and map. This repository holds the factory only; nothing in it
+names a particular world. `worlds/example.json` shows every setting.
 
 ```
 world in                          the factory (python -m showcase)                    site out
@@ -22,7 +24,7 @@ BlueMap's rendered web map        map       the 3D map kept static, the atlas + 
 
 ## The world's admin is the hub
 
-Everything done to a world starts from its server's admin page (save-the-world-org/minecraft-server):
+Everything done to a world starts from its server's admin page (the minecraft-server Product's admin):
 hosting, backup and restore, the map, and the showcase site. The admin's Showcase section queues a
 build or a publish and shows its progress; this factory's worker (`python -m showcase watch`) takes
 the job, runs it and reports each step back. A build fetches the map snapshot and the pins from the
@@ -57,8 +59,8 @@ Nothing in the factory knows any particular world: names, words and places come 
   (`claude-opus-5-6`) writes its name, tagline, description, a spoken walk-through and things to
   notice from the pins, the signs, the build's blocks and up to four stills. Each chapter gets one
   spoken caption a shot. Answers are cached by a hash of exactly what was sent
-  (`<work>/cache/claude/`), so a rebuild spends only on what changed: the first full run of six
-  chapters and fifteen territories took 25 calls, about 85k tokens in and 18k out.
+  (`<work>/cache/claude/`), so a rebuild spends only on what changed: a first run of a few chapters and a dozen or so
+  territories takes a few dozen calls, on the order of a dollar.
 - **Narration.** With `"voice": {"name": "<Gemini voice>"}` in world.json, the `voice` stage records
   every tagline, walk-through line and caption once with Gemini's text-to-speech (or Cloud
   Text-to-Speech's Chirp 3 HD voices, `"provider": "google-cloud"`, billed to a named project), cached by its words,
@@ -110,8 +112,8 @@ Nothing in the factory knows any particular world: names, words and places come 
 python3 -m venv ~/WorldShowcase/.venv && ~/WorldShowcase/.venv/bin/pip install anthropic pillow numpy
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 cd world-showcase
-~/WorldShowcase/.venv/bin/python -m showcase build ../lilys-world/world.json    # everything, in order
-~/WorldShowcase/.venv/bin/python -m showcase watch ../lilys-world/world.json    # take jobs from the admin
+~/WorldShowcase/.venv/bin/python -m showcase build ../<instance>/world.json    # everything, in order
+~/WorldShowcase/.venv/bin/python -m showcase watch ../<instance>/world.json    # take jobs from the admin
 ```
 
 Stages run alone too: `catalog`, `words`, `voice`, `media` (`--only img,film,editions,hero,speed,wallpaper`), `map`, `poster`, `dollhouse`, `site`,
@@ -131,9 +133,12 @@ file's URL and SHA-256) in the background on start. Requests for BlueMap's gzipp
 
 ## Hosting
 
-Each site is a Product of save-the-world-org on Infrared saas: its repository is built by kpack (a Go
-service) and released to one public zone with a 16 GiB volume. Media lives as assets of the site
-repository's `media` release, named by content, so git holds only the site itself.
+Each site is a Product on Infrared: its instance repository is built by kpack (a Go service) and
+released to one public zone with a small volume for the 3D map. Films, reels, wallpapers, voice and
+the poster are assets of the instance repository's `media` release, named by content, so git holds
+only the site itself; the server passes them through with the visitor's range, and the edge caches
+them. When the instance repository is private, the zone holds a read-only token for it as the secret
+variable `MEDIA_TOKEN`, and the server fetches the release's assets through GitHub's API with it.
 
 ## Roadmap
 
