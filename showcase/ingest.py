@@ -226,6 +226,99 @@ def build_territories(chapters, pins, builds, signs, radius=80):
     return out
 
 
+def shape_places(territories: list, chapters: list, signs: list, rules: dict) -> list:
+    """A world's own say over its places (world.json "places"), after the automatic grouping:
+
+      "add":    [{"name", "at": [x, y, z], "dimension", "radius"}]  a place of its own around a point: the
+                film's stops within radius (default 40) move to it from wherever they were.
+      "merge":  {"<id>": {"name": "...", "from": ["<id>", ...]}}  places folded into one, which keeps its
+                id or, when it is new, takes the first's footprint and a new name.
+      "rename": {"<id>": "Name"}  the name the place is known by.
+      "drop":   ["<id>"]  places that are not places: their stops go back to the film alone.
+    """
+    if not rules:
+        return territories
+    by = {t["id"]: t for t in territories}
+    seg_owner = {}
+    for t in territories:
+        for r in t["segments"]:
+            seg_owner[(r["chapter"], r["i"])] = t["id"]
+
+    def set_owner(key, tid):
+        old = seg_owner.get(key)
+        if old and old in by:
+            by[old]["segments"] = [r for r in by[old]["segments"] if (r["chapter"], r["i"]) != key]
+        seg_owner[key] = tid
+        if tid:
+            by[tid]["segments"].append({"chapter": key[0], "i": key[1]})
+
+    for a in rules.get("add", []):
+        dim = norm_dim(a.get("dimension", "overworld"))
+        x, y, z = a["at"]
+        tid = slug(re.sub(r"^the\s+", "", a["name"], flags=re.I))
+        rad = a.get("radius", 40)
+        t = {"id": tid, "dimension": dim, "anchor": [x, y, z], "map_xz": overworld_xz([x, z], dim),
+             "footprint": [x - rad, z - rad, x + rad, z + rad], "names": [a["name"]],
+             "pins": [{"label": a["name"], "detail": a.get("detail", ""), "at": [x, y, z]}], "builds": [],
+             "signs": [{"lines": g.get("lines", []), "at": [g["x"], g["y"], g["z"]], "kind": g.get("kind", "sign")}
+                       for g in signs if norm_dim(g.get("dimension", "overworld")) == dim and dist([g["x"], g["z"]], [x, z]) <= rad],
+             "segments": []}
+        territories.append(t)
+        by[tid] = t
+        for c in chapters:
+            for sg in c["segments"]:
+                if sg["at"] and norm_dim(sg["dimension"]) == dim and dist([sg["at"][0], sg["at"][2]], [x, z]) <= rad:
+                    set_owner((c["n"], sg["i"]), tid)
+
+    for tid, m in (rules.get("merge") or {}).items():
+        srcs = [by[i] for i in m.get("from", []) if i in by and i != tid]
+        if tid not in by:
+            if not srcs:
+                continue
+            first = srcs.pop(0)
+            t = dict(first, id=tid, segments=list(first["segments"]))
+            territories[territories.index(first)] = t
+            by.pop(first["id"]); by[tid] = t
+            for r in t["segments"]:
+                seg_owner[(r["chapter"], r["i"])] = tid
+        t = by[tid]
+        for o in srcs:
+            for k in ("pins", "builds", "signs", "names"):
+                t[k] = t[k] + o[k]
+            for r in list(o["segments"]):
+                set_owner((r["chapter"], r["i"]), tid)
+            if o["dimension"] == t["dimension"]:
+                fp, of = t["footprint"], o["footprint"]
+                t["footprint"] = [min(fp[0], of[0]), min(fp[1], of[1]), max(fp[2], of[2]), max(fp[3], of[3])]
+            territories.remove(o)
+            by.pop(o["id"])
+        if m.get("name"):
+            t["names"] = [m["name"]] + [n for n in t["names"] if n != m["name"]]
+
+    for tid, name in (rules.get("rename") or {}).items():
+        if tid in by:
+            by[tid]["names"] = [name] + [n for n in by[tid]["names"] if n != name]
+
+    for tid in rules.get("drop", []):
+        if tid in by:
+            for r in list(by[tid]["segments"]):
+                set_owner((r["chapter"], r["i"]), None)
+            territories.remove(by.pop(tid))
+
+    for c in chapters:
+        for sg in c["segments"]:
+            key = (c["n"], sg["i"])
+            if key in seg_owner:
+                sg["territory"] = seg_owner[key]
+                if not seg_owner[key]:
+                    sg.pop("territory")
+    for t in territories:
+        t["segments"] = sorted({(r["chapter"], r["i"]): r for r in t["segments"]}.values(), key=lambda r: (r["chapter"], r["i"]))
+        t["names"] = list(dict.fromkeys(t["names"]))
+    territories.sort(key=lambda t: (0, t["segments"][0]["chapter"], t["segments"][0]["i"]) if t["segments"] else (1, 0, 0))
+    return territories
+
+
 def ingest(world: World) -> dict:
     chapters = read_chapters(world.footage)
     pin_sets = load_json(world.pins, [])
@@ -236,6 +329,7 @@ def ingest(world: World) -> dict:
     signs = load_json(scan / "signs.json" if scan else None, [])
     portals_raw = load_json(scan / "portals.json" if scan else None, [])
     territories = build_territories(chapters, places, builds, signs)
+    territories = shape_places(territories, chapters, signs, world.get("places") or {})
 
     # Portals: one point per portal (the scanner lists every portal block).
     portals = []

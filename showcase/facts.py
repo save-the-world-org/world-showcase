@@ -109,6 +109,7 @@ def facts(world: World, cat: dict) -> dict:
     inputs = [scan / "rail-lines.json", *_dumps(scan)]
     stamp = [[str(p), p.stat().st_size, int(p.stat().st_mtime)] for p in inputs if p.exists()]
     stamp.append(["chapters", [c["n"] for c in cat["chapters"]]])
+    stamp.append(["places", [[t["id"], t["footprint"]] for t in cat["territories"]]])
     cache = world.work / "facts.json"
     if cache.exists():
         old = json.loads(cache.read_text())

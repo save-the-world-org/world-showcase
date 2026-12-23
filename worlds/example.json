@@ -11,8 +11,41 @@
  "pins": "~/WorldShowcase/my-world/source/pins.json",
  "map_snapshot": "~/WorldShowcase/my-world/source/bluemap-web.tar",
  "map_from_admin": true,
- "admin": {"url": "https://my-server.example.org", "token_file": "~/.secrets/my-server-admin-token"},
+ "admin": {
+  "url": "https://my-server.example.org",
+  "token_file": "~/.secrets/my-server-admin-token"
+ },
  "work": "~/WorldShowcase/my-world",
  "busy_if_running": "fly/rec",
- "reels": {"hero_seconds": 70, "highlights_seconds": 180}
+ "reels": {
+  "hero_seconds": 70,
+  "highlights_seconds": 180
+ },
+ "min_shots": 8,
+ "places": {
+  "add": [
+   {
+    "name": "The Treehouse",
+    "at": [
+     120,
+     70,
+     -340
+    ],
+    "radius": 40
+   }
+  ],
+  "merge": {
+   "harbor": {
+    "name": "The Harbor",
+    "from": [
+     "dock",
+     "lighthouse"
+    ]
+   }
+  },
+  "rename": {
+   "spawn": "The Town Square"
+  },
+  "drop": []
+ }
 }
