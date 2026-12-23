@@ -10,7 +10,7 @@ google-cloud is Cloud Text-to-Speech's Chirp 3 HD voices (the same names as Gemi
 project and authorized by gcloud's access token for that configuration, which is never printed.
 
 The key is read from the GEMINI_API_KEY environment variable, or from Google Secret Manager
-(voice.key_secret, default darkshift-preprod/gemini-api-key, through gcloud's configuration
+(voice.key_secret, "<project>/<secret>", through gcloud's configuration
 voice.gcloud_configuration), into this process only. It is never printed.
 
 Gemini answers either raw 16-bit PCM or a whole WAV file; a WAV's own data chunk is taken, never the
@@ -45,7 +45,9 @@ def _key(world: World) -> str:
     if k:
         return k.strip()
     v = world.get("voice") or {}
-    secret = v.get("key_secret", "darkshift-preprod/gemini-api-key")
+    secret = v.get("key_secret")
+    if not secret:
+        raise SystemExit("voice: set GEMINI_API_KEY, or voice.key_secret in world.json")
     project, name = secret.split("/", 1)
     cmd = ["gcloud", f"--configuration={v.get('gcloud_configuration', project)}", "secrets", "versions", "access",
            "latest", f"--secret={name}", f"--project={project}"]

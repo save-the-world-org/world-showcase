@@ -14,6 +14,7 @@ package main
 
 import (
 	"archive/tar"
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -384,10 +385,99 @@ func syncArchive(dataDir string, a Archive) error {
 
 var client = &http.Client{Timeout: 0}
 
+// Media in a private repository's release: with MEDIA_TOKEN set (a read-only token held as the zone's
+// secret), a release download URL (https://github.com/<owner>/<repo>/releases/download/<tag>/<name>)
+// is fetched through GitHub's asset API with the token. GitHub answers with a redirect to a signed
+// address on another host, which the client follows without the token.
+var (
+	assetMu  sync.Mutex
+	assetIDs = map[string]string{} // "<owner>/<repo>/<tag>/<name>" -> API URL
+	apiBase  = "https://api.github.com"
+)
+
+func mediaRequest(ctx context.Context, method, url string) (*http.Request, error) {
+	tok := os.Getenv("MEDIA_TOKEN")
+	const pre = "https://github.com/"
+	if tok == "" || !strings.HasPrefix(url, pre) {
+		return http.NewRequestWithContext(ctx, method, url, nil)
+	}
+	parts := strings.Split(strings.TrimPrefix(url, pre), "/")
+	if len(parts) != 6 || parts[2] != "releases" || parts[3] != "download" {
+		return http.NewRequestWithContext(ctx, method, url, nil)
+	}
+	owner, repo, tag, name := parts[0], parts[1], parts[4], parts[5]
+	api, err := assetURL(ctx, tok, owner, repo, tag, name)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, api, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Accept", "application/octet-stream")
+	return req, nil
+}
+
+func assetURL(ctx context.Context, tok, owner, repo, tag, name string) (string, error) {
+	key := owner + "/" + repo + "/" + tag + "/" + name
+	assetMu.Lock()
+	u, ok := assetIDs[key]
+	assetMu.Unlock()
+	if ok {
+		return u, nil
+	}
+	// One listing fills the map for every asset of the release, 100 a page.
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/repos/%s/%s/releases/tags/%s", apiBase, owner, repo, tag), nil)
+	var rel struct {
+		ID int64 `json:"id"`
+	}
+	if err := getJSON(req, tok, &rel); err != nil {
+		return "", err
+	}
+	for page := 1; page <= 50; page++ {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/repos/%s/%s/releases/%d/assets?per_page=100&page=%d", apiBase, owner, repo, rel.ID, page), nil)
+		var assets []struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		}
+		if err := getJSON(req, tok, &assets); err != nil {
+			return "", err
+		}
+		assetMu.Lock()
+		for _, a := range assets {
+			assetIDs[owner+"/"+repo+"/"+tag+"/"+a.Name] = a.URL
+		}
+		u, ok = assetIDs[key]
+		assetMu.Unlock()
+		if ok {
+			return u, nil
+		}
+		if len(assets) < 100 {
+			break
+		}
+	}
+	return "", fmt.Errorf("release %s of %s/%s has no asset %s", tag, owner, repo, name)
+}
+
+func getJSON(req *http.Request, tok string, v any) error {
+	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("GitHub answered %s", resp.Status)
+	}
+	return json.NewDecoder(resp.Body).Decode(v)
+}
+
 // passThrough answers a video from where media.json says it is, with the visitor's range, so the
 // server needs no disk for video. The answer may be cached at the edge: its URL names its content.
 func passThrough(w http.ResponseWriter, r *http.Request, f File) {
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, f.URL, nil)
+	req, err := mediaRequest(r.Context(), r.Method, f.URL)
 	if err != nil {
 		http.Error(w, "not available", http.StatusBadGateway)
 		return
@@ -430,7 +520,11 @@ func fetch(url string, w io.Writer) error {
 		if try > 0 {
 			time.Sleep(time.Duration(try*try) * 10 * time.Second)
 		}
-		resp, err := client.Get(url)
+		req, err := mediaRequest(context.Background(), http.MethodGet, url)
+		if err != nil {
+			return err
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			last = err
 			continue
