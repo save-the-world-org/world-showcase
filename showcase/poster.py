@@ -32,7 +32,7 @@ def _font(name, size, weight=None):
     return f
 
 
-def relief(mapdir: Path):
+def relief(mapdir: Path, bounds: dict | None = None, margin: int = 1500):
     """The rendered map at one block a pixel, hillshaded, uncharted ground in the background color:
     (RGB uint8 array, x0, z0)."""
     import numpy as np
@@ -40,10 +40,12 @@ def relief(mapdir: Path):
 
     tiles = mapdir / "maps" / "world" / "tiles" / "1"
     tile = 500
-    have = []
-    for d in tiles.glob("x*"):
-        for p in d.glob("z*.png"):
-            have.append((int(d.name[1:]), int(p.stem[1:]), p))
+    from .worldmap import lowres_tiles
+    have = [(x, z, p) for (x, z), p in lowres_tiles(tiles).items()]
+    if bounds:  # the world's places and route, with room around them, not every tile ever drawn
+        have = [(x, z, p) for x, z, p in have
+                if (x + 1) * tile > bounds["minX"] - margin and x * tile < bounds["maxX"] + margin
+                and (z + 1) * tile > bounds["minZ"] - margin and z * tile < bounds["maxZ"] + margin]
     if not have:
         return None
     tx0, tx1 = min(t[0] for t in have), max(t[0] for t in have) + 1
@@ -220,14 +222,14 @@ def posters(world: World, cat: dict, mapdir: Path, rep=None):
     out = world.work / "media" / "poster"
     sig_file = out / "poster.json"
     tiles = mapdir / "maps" / "world" / "tiles" / "1"
-    sig = {"v": 3, "tiles": sum(1 for _ in tiles.rglob("*.png")) if tiles.exists() else 0,
+    sig = {"v": 4, "tiles": sum(1 for _ in tiles.rglob("*.png")) if tiles.exists() else 0,
            "places": [p[2] for p in _places(cat)], "chapters": [c["n"] for c in cat["chapters"]],
            "title": cat["world"].get("title"), "line": (cat["world"].get("story") or {}).get("hero_line")}
     if sig_file.exists() and json.loads(sig_file.read_text()) == sig and all((out / f"poster-{k}.pdf").exists() for k, *_ in SIZES):
         return
     from .media import Runner
     Runner(world).wait_for_quiet()
-    r = relief(mapdir)
+    r = relief(mapdir, cat.get("bounds"))
     if r is None:
         return
     img, x0, z0 = r
