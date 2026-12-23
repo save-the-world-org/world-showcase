@@ -158,6 +158,56 @@ def pictures(world: World, cat: dict, img: Path):
                 im.save(dst, "JPEG", quality=q, optimize=True, progressive=True)
 
 
+MIN_SHOTS = 8  # a place with fewer stills than this gets more, cut from its stretch of film
+
+
+def extra_stills(world: World, cat: dict, img: Path):
+    """More stills for thin places: frames spread over the film's stretches at the place, between the
+    shots it already has, written as img/NN-xTTTTT-{1280,480}.jpg and listed in img/extra.json."""
+    import subprocess
+    from PIL import Image
+    by_n = {c["n"]: c for c in cat["chapters"]}
+    listing = {}
+    for t in cat["territories"]:
+        segs = [(r["chapter"], by_n[r["chapter"]]["segments"][r["i"]]) for r in t["segments"] if r["chapter"] in by_n]
+        have = sum(1 for _, sg in segs if sg.get("still"))
+        least = world.get("min_shots", MIN_SHOTS)
+        if not segs or have >= least:
+            continue
+        spans = [(n, sg["t0"], sg["t1"]) for n, sg in segs if sg["t1"] - sg["t0"] > 0.5]
+        total = sum(b - a for _, a, b in spans)
+        if total <= 0:
+            continue
+        want = least - have
+        step = total / (want + 1)
+        times, acc, k = [], 0.0, 1
+        for n, a, b in spans:
+            while k <= want and acc + (b - a) >= k * step:
+                times.append((n, round(a + k * step - acc, 1)))
+                k += 1
+            acc += b - a
+        rows = []
+        for n, tt in times:
+            base = f"{n:02d}-x{int(tt * 10):05d}"
+            big = img / f"{base}-1280.jpg"
+            if not big.exists():
+                tmp = img / f"{base}-full.jpg"
+                subprocess.run(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", str(tt),
+                                "-i", by_n[n]["master"], "-frames:v", "1", "-q:v", "2", str(tmp)], check=False)
+                if not tmp.exists():
+                    continue
+                im = Image.open(tmp).convert("RGB")
+                for w, q in ((1280, 80), (480, 74)):
+                    c = im.copy()
+                    c.thumbnail((w, w))
+                    c.save(img / f"{base}-{w}.jpg", "JPEG", quality=q, optimize=True, progressive=True)
+                tmp.unlink()
+            rows.append({"chapter": n, "t": tt, "img": f"img/{base}"})
+        if rows:
+            listing[t["id"]] = rows
+    (img / "extra.json").write_text(json.dumps(listing, indent=1))
+
+
 WALLPAPER_EVERY = 1.0  # seconds between full-resolution frames
 
 
@@ -188,6 +238,7 @@ def media(world: World, cat: dict, dry_run=False, only=None, progress=None):
     want = lambda name: not only or any(name.startswith(o) for o in only)
     if want("img"):
         pictures(world, cat, world.work / "img")
+        extra_stills(world, cat, world.work / "img")
     if want("film"):
         chapter_renditions(r, cat, out)
     if want("editions"):

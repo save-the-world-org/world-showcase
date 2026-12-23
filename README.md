@@ -106,6 +106,14 @@ Nothing in the factory knows any particular world: names, words and places come 
   low-resolution tiles (color lit by a hillshade, with a height image) for the site's own 3D explorer.
 - **Video format.** H.264 in MP4, yuv420p, tv range, BT.709, faststart: QuickTime and every browser.
 
+## A world's own say over its places
+
+The grouping into places is automatic; `world.json` can correct it. `places.add` makes a place of its own
+around a point (the film's stops within its radius move to it), `places.merge` folds places into one,
+`places.rename` names one, and `places.drop` turns one back into film. A place with fewer stills than
+`min_shots` (default 8) gets more, cut from its stretch of the film. Chapter titles are shown in headline
+case whatever the footage calls them.
+
 ## Running it
 
 ```sh

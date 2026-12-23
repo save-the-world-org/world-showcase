@@ -17,6 +17,29 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "web"
 SERVER = Path(__file__).resolve().parent.parent / "server"
 
 
+SMALL = {"a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "up", "via"}
+
+
+def title_case(t: str) -> str:
+    """Headline case, the same for every chapter: small words lower case except first and after a colon;
+    words that already carry a capital (Lily's, Mini-Golf) or a symbol keep theirs."""
+    out, start = [], True
+    for w in t.split(" "):
+        parts = w.split("-")
+        new = []
+        for k, p in enumerate(parts):
+            core = p.lower().strip("\"'(")
+            if not p or any(ch.isupper() for ch in p[1:]) or not p[0].isalpha():
+                new.append(p)
+            elif core in SMALL and not start and k == 0:
+                new.append(p.lower())
+            else:
+                new.append(p[0].upper() + p[1:])
+        out.append("-".join(new))
+        start = w.endswith(":")
+    return " ".join(out)
+
+
 def bluemap_link(at, dimension="overworld", distance=180):
     if dimension != "overworld" or not at:
         return None
@@ -71,13 +94,15 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             segs.append({k: s.get(k) for k in ("i", "t0", "t1", "kind", "place", "at", "dimension", "territory")} | {"img": pic})
         story = c.get("story", {})
         chapters.append({
-            "n": c["n"], "slug": c["slug"], "title": story.get("title") or c["title"], "logline": story.get("logline", ""),
+            "n": c["n"], "slug": c["slug"], "title": title_case(story.get("title") or c["title"]), "logline": story.get("logline", ""),
             "captions": [cap | {"audio": audio(cap.get("line"))} for cap in story.get("captions", [])], "start": c["start"], "duration": c["duration"],
             "src": renditions(f"film/{nn}"), "wallpaper": wallpaper(nn), "editions": editions_for(world, media, c), "segments": segs, "glances": c["glances"], "path": c["path"],
             "poster": next((s["img"] for s in segs if s["img"] and s["kind"] in ("exterior", "aerial")), segs[0]["img"] if segs else None),
         })
     terrs = []
     by_n = {c["n"]: c for c in cat["chapters"]}
+    ex = world.work / "img" / "extra.json"
+    extra = json.loads(ex.read_text()) if ex.exists() else {}
     for t in cat["territories"]:
         story = t.get("story", {})
         shots = []
@@ -85,10 +110,12 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             s = by_n[ref["chapter"]]["segments"][ref["i"]]
             shots.append({"chapter": ref["chapter"], "i": ref["i"], "t0": s["t0"], "t1": s["t1"], "kind": s["kind"],
                           "place": s["place"], "img": shot_img.get((ref["chapter"], ref["i"]))})
+        for x in extra.get(t["id"], []):
+            shots.append({"chapter": x["chapter"], "i": None, "t0": x["t"], "t1": x["t"], "kind": "still", "place": None, "img": x["img"]})
         clip = None
         if shots:
             ch = shots[0]["chapter"]
-            same = [s for s in shots if s["chapter"] == ch]
+            same = [s for s in shots if s["chapter"] == ch and s["i"] is not None] or [shots[0]]
             clip = {"chapter": ch, "t0": same[0]["t0"], "t1": same[-1]["t1"]}
         terrs.append({
             "id": t["id"], "name": story.get("name") or t["names"][0], "tagline": story.get("tagline", ""),
