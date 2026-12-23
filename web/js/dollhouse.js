@@ -1,6 +1,7 @@
 // The dollhouse: a house's blocks as a small 3D model, roof cut away, with the film's route through
 // it and a marker that follows the camera as its clip plays. The model comes from the dollhouse stage:
 // greedy-meshed quads, 7 unsigned 16-bit numbers each [dir, layer, u, v, h, w, color], gzipped.
+import { fullscreenButton } from "./fullscreen.js";
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { h, icon, bigScreen, reducedMotion } from "./util.js";
@@ -84,7 +85,7 @@ export async function mountDollhouse(main, D, id) {
     h("p", "Drag to turn, scroll or pinch to zoom. Lower the roof to look inside; the glowing line is the film's route."),
     h("label.cut", h("span", "Roof"), cut),
     h("div.ctas", h("a.btn.small", { href: `#/t/${t.id}` }, "Back to the page")));
-  root.append(canvas, head);
+  root.append(canvas, head, fullscreenButton(root));
   main.replaceChildren(root);
   if (!gl) { head.append(h("p.muted", "This browser cannot draw the 3D model.")); return () => {}; }
 
