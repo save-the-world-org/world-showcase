@@ -110,7 +110,7 @@ Nothing in the factory knows any particular world: names, words and places come 
 
 The grouping into places is automatic; `world.json` can correct it. `places.add` makes a place of its own
 around a point (the film's stops within its radius move to it), `places.merge` folds places into one,
-`places.rename` names one, and `places.drop` turns one back into film. A place with fewer stills than
+`places.claim` gives every stop of a film (a side trip, say) to one place, `places.rename` names one, and `places.drop` turns one back into film. A place with fewer stills than
 `min_shots` (default 8) gets more, cut from its stretch of the film. Chapter titles are shown in headline
 case whatever the footage calls them.
 

@@ -200,7 +200,7 @@ Write the site's framing words:
 
 def narrate(world: World, cat: dict, dry_run=False, workers=6) -> dict:
     w = Writer(world, dry_run=dry_run)
-    chapters = {c["n"]: c for c in cat["chapters"]}
+    chapters = {c["n"]: c for c in cat["chapters"] + cat.get("sides", [])}
     jobs = []
     for t in cat["territories"]:
         p, imgs = territory_prompt(t, chapters)

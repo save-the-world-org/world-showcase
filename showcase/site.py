@@ -83,9 +83,9 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             return None
         return json.loads(idx.read_text()) | {"src": f"media/film/{nn}-frames.mjpeg"}
 
-    chapters = []
+    chapters, sides = [], []
     shot_img = {}
-    for c in cat["chapters"]:
+    for c in cat["chapters"] + cat.get("sides", []):
         nn = f"{c['n']:02d}"
         segs = []
         for s in c["segments"]:
@@ -93,6 +93,13 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             shot_img[(c["n"], s["i"])] = pic
             segs.append({k: s.get(k) for k in ("i", "t0", "t1", "kind", "place", "at", "dimension", "territory")} | {"img": pic})
         story = c.get("story", {})
+        if c.get("side"):
+            sides.append({
+                "n": c["n"], "slug": c["slug"], "title": title_case(story.get("title") or c["title"]), "duration": c["duration"],
+                "src": renditions(f"film/{nn}"), "segments": segs, "path": c["path"], "side": True,
+                "poster": next((s["img"] for s in segs if s["img"]), None),
+            })
+            continue
         chapters.append({
             "n": c["n"], "slug": c["slug"], "title": title_case(story.get("title") or c["title"]), "logline": story.get("logline", ""),
             "captions": [cap | {"audio": audio(cap.get("line"))} for cap in story.get("captions", [])], "start": c["start"], "duration": c["duration"],
@@ -100,7 +107,8 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             "poster": next((s["img"] for s in segs if s["img"] and s["kind"] in ("exterior", "aerial")), segs[0]["img"] if segs else None),
         })
     terrs = []
-    by_n = {c["n"]: c for c in cat["chapters"]}
+    by_n = {c["n"]: c for c in cat["chapters"] + cat.get("sides", [])}
+    side_ns = {c["n"] for c in cat.get("sides", [])}
     ex = world.work / "img" / "extra.json"
     extra = json.loads(ex.read_text()) if ex.exists() else {}
     for t in cat["territories"]:
@@ -114,7 +122,8 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             shots.append({"chapter": x["chapter"], "i": None, "t0": x["t"], "t1": x["t"], "kind": "still", "place": None, "img": x["img"]})
         clip = None
         if shots:
-            ch = shots[0]["chapter"]
+            # The film's own stretch when the place has one, else its side trip.
+            ch = next((x["chapter"] for x in shots if x["chapter"] not in side_ns), shots[0]["chapter"])
             same = [s for s in shots if s["chapter"] == ch and s["i"] is not None] or [shots[0]]
             clip = {"chapter": ch, "t0": same[0]["t0"], "t1": same[-1]["t1"]}
         terrs.append({
@@ -125,6 +134,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             "dimension": t["dimension"], "anchor": t["anchor"], "map_xz": t["map_xz"], "footprint": t["footprint"],
             "pins": t["pins"], "signs": t["signs"], "builds": t["builds"], "shots": shots, "clip": clip,
             "map_link": bluemap_link(t["anchor"], t["dimension"]),
+            "sides": sorted({x["chapter"] for x in shots if x["chapter"] in side_ns}),
         })
     atlas = None
     aj = world.work / "atlas" / "atlas.json"
@@ -139,6 +149,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         "film": {"duration": cat["film"]["duration"], "chapters": chapters,
                  "speeds": {f: renditions(f"film/x{f}") for f in ("4", "16") if renditions(f"film/x{f}")}},
         "reels": reels,
+        "sides": sides,
         "territories": terrs,
         "atlas": atlas,
         "portals": cat["portals"],

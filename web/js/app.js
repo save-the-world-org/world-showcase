@@ -10,7 +10,7 @@ installIdleHide();
 
 const story = () => D.world.story || {};
 const chapterSrc = (c, prefer) => c?.src && (prefer === "720" ? c.src["720"] || c.src["1080"] : (bigScreen() ? c.src["1080"] : c.src["720"]) || c.src["720"] || c.src["1080"]);
-const chapterBy = (n) => D.film.chapters.find((c) => c.n === n);
+const chapterBy = (n) => D.film.chapters.find((c) => c.n === n) || (D.sides || []).find((c) => c.n === n);
 const terrImg = (t) => t.shots.find((s) => s.img && /exterior|aerial|place|orbit/.test(s.kind))?.img || t.shots.find((s) => s.img)?.img || null;
 
 async function load() {
@@ -70,6 +70,39 @@ function terrCard(t, i) {
     h("div.body", t.kind ? h("div.kind", t.kind) : null, h("h3", t.name), h("p", t.tagline)));
 }
 
+function sideCard(c) {
+  return h("a.card.reveal", { href: `#/side/${c.n}` },
+    c.poster ? h("div.pic", h("img", { src: pic(c.poster, 480), alt: c.title, loading: "lazy", decoding: "async" })) : h("div.pic.none", h("span", c.title[0] || "")),
+    h("div.body", h("div.kind", `Side trip \u00b7 ${Math.round(c.duration)} s`), h("h3", c.title),
+      h("p", placesOf(c).map((t) => t.name).join(", "))));
+}
+
+const placesOf = (c) => D.territories.filter((t) => (t.sides || []).includes(c.n));
+
+function sidesSection() {
+  const sides = (D.sides || []).filter((c) => c.src);
+  if (!sides.length) return null;
+  return h("section.section.tight", h("div.wrap",
+    h("div.reveal", h("div.eyebrow", "Side trips"), h("h2", "Off the main line"),
+      h("p.muted", "Short films of the places the flight passes by.")),
+    h("div.grid", sides.map(sideCard))));
+}
+
+function side(n) {
+  setNav("");
+  const c = (D.sides || []).find((x) => x.n === n);
+  if (!c || !c.src) return notFound();
+  const v = h("video", { controls: true, playsinline: true, autoplay: true, preload: "metadata", poster: c.poster ? pic(c.poster, 1280) : null });
+  v.src = (bigScreen() ? c.src["1080"] : c.src["720"]) || c.src["720"] || c.src["1080"];
+  const sec = h("section.reel", h("div.wrap", { style: { width: "100%" } },
+    h("div.eyebrow", "Side trip"), h("h1", { style: { fontSize: "clamp(1.8rem,4vw,3rem)" } }, c.title), v,
+    h("div.ctas", { style: { marginTop: "1.2rem" } },
+      ...placesOf(c).map((t) => h("a.btn", { href: `#/t/${t.id}` }, t.name)),
+      h("button.btn", { onclick: () => fullscreenButton(v).click() }, icon("full"), "Full screen"))));
+  main.replaceChildren(sec);
+  return () => { v.pause(); v.removeAttribute("src"); v.load(); };
+}
+
 function home() {
   setNav("");
   const s = story();
@@ -91,6 +124,7 @@ function home() {
     h("section.section.tight", h("div.wrap",
       h("div.reveal", h("div.eyebrow", "The territories"), h("h2", `${D.territories.length} places to know`)),
       h("div.grid", D.territories.map(terrCard)))),
+    sidesSection(),
     worldFacts(D),
     D.film.chapters.length ? h("section.section", h("div.wrap",
       h("div.split",
@@ -213,8 +247,9 @@ function territory(id) {
         h("div.ctas", { style: { marginTop: "1.4rem" } },
           t.walkthrough.length ? narrBtn : null, playBtn,
           t.map_link && D.has_map ? h("a.btn", { href: t.map_link }, icon("map"), "Open in the 3D map") : null,
-          ch ? h("a.btn", { href: `#/fly/${ch.n}/${Math.floor(t.clip.t0)}` }, icon("fly"), "Fly from here")  : null,
+          ch && !ch.side ? h("a.btn", { href: `#/fly/${ch.n}/${Math.floor(t.clip.t0)}` }, icon("fly"), "Fly from here")  : null,
           t.dollhouse ? h("a.btn", { href: `#/house/${t.id}` }, icon("house"), "Dollhouse") : null,
+          ...(t.sides || []).map((n) => chapterBy(n)).filter((c) => c?.src).map((c) => h("a.btn", { href: `#/side/${c.n}` }, icon("play"), c.title)),
           video ? h("button.btn", { onclick: (e) => fullscreenButton(e.currentTarget.closest(".t-hero")).click() }, icon("full"), "Full screen") : null))),
     h("section.section.tight", h("div.wrap.t-body",
       h("div.desc.reveal", ...paragraphs(t.description),
@@ -273,6 +308,7 @@ async function route() {
   else if (view === "territories") cleanup = territories();
   else if (view === "t") cleanup = territory(decodeURIComponent(rest[0] || ""));
   else if (view === "reel") cleanup = reel();
+  else if (view === "side") cleanup = side(Number(rest[0]));
   else if (view === "explore" || view === "tour") {
     setNav("explore");
     const m = await import("./explorer.js");
