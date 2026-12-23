@@ -70,9 +70,11 @@ type syncState struct {
 	Want    int       `json:"want"`
 	Bytes   int64     `json:"bytes"`
 	Errors  []string  `json:"errors,omitempty"`
+	// Token says whether MEDIA_TOKEN is set (never its value), so a private repository's media can be checked.
+	Token bool `json:"token"`
 }
 
-var state = &syncState{Started: time.Now()}
+var state = &syncState{Started: time.Now(), Token: os.Getenv("MEDIA_TOKEN") != ""}
 
 func main() {
 	dataDir := envOr("DATA_DIR", "/data")
@@ -81,6 +83,7 @@ func main() {
 	if err := json.Unmarshal(manifestJSON, &m); err != nil {
 		log.Fatalf("media.json: %v", err)
 	}
+	log.Printf("media: MEDIA_TOKEN set: %v", state.Token)
 	go func() {
 		for {
 			if err := syncAll(dataDir, m); err != nil {
