@@ -80,6 +80,7 @@ func TestSyncFetchesChecksAndUnpacks(t *testing.T) {
 	tw.WriteHeader(&tar.Header{Name: "web/index.html", Typeflag: tar.TypeReg, Mode: 0o644, Size: 3})
 	tw.Write([]byte("map"))
 	tw.Close()
+	tb.Write(make([]byte, 10240-tb.Len()%10240)) // tar's record padding, as GNU tar writes it
 	whole := tb.Bytes()
 	half := len(whole) / 2
 	files := map[string][]byte{"/v.mp4": video, "/m.1": whole[:half], "/m.2": whole[half:]}
