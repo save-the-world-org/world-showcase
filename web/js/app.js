@@ -1,10 +1,12 @@
 // The site: one page, routed by the address's hash. Everything it shows comes from data/world.json.
 import { worldFacts, placeFacts, posterSection } from "./extras.js";
+import { fullscreenButton, installIdleHide } from "./fullscreen.js";
 import { h, icon, pic, coords, blockName, paragraphs, narrator, voiced, observeReveal, reducedMotion, bigScreen, toast } from "./util.js";
 
 const main = document.getElementById("main");
 let D = null;
 let cleanup = null;
+installIdleHide();
 
 const story = () => D.world.story || {};
 const chapterSrc = (c, prefer) => c?.src && (prefer === "720" ? c.src["720"] || c.src["1080"] : (bigScreen() ? c.src["1080"] : c.src["720"]) || c.src["720"] || c.src["1080"]);
@@ -212,7 +214,8 @@ function territory(id) {
           t.walkthrough.length ? narrBtn : null, playBtn,
           t.map_link && D.has_map ? h("a.btn", { href: t.map_link }, icon("map"), "Open in the 3D map") : null,
           ch ? h("a.btn", { href: `#/fly/${ch.n}/${Math.floor(t.clip.t0)}` }, icon("fly"), "Fly from here")  : null,
-          t.dollhouse ? h("a.btn", { href: `#/house/${t.id}` }, icon("house"), "Dollhouse") : null))),
+          t.dollhouse ? h("a.btn", { href: `#/house/${t.id}` }, icon("house"), "Dollhouse") : null,
+          video ? h("button.btn", { onclick: (e) => fullscreenButton(e.currentTarget.closest(".t-hero")).click() }, icon("full"), "Full screen") : null))),
     h("section.section.tight", h("div.wrap.t-body",
       h("div.desc.reveal", ...paragraphs(t.description),
         t.walkthrough.length ? h("div", { style: { marginTop: "2rem" } }, h("h3", "The walk-through"), walk) : null),

@@ -1,6 +1,7 @@
 // The explorer: the world rebuilt in the browser as a relief from its atlas (color and height),
 // with every territory marked, the film's route drawn over it, and a guided tour that flies from
 // territory to territory and narrates each.
+import { fullscreenButton } from "./fullscreen.js";
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { h, icon, pic, narrator, reducedMotion, atlasUV } from "./util.js";
@@ -50,7 +51,7 @@ export function mountExplorer(main, D, opts = {}) {
       h("a.btn.small", { href: "#/fly" }, icon("fly"), "Fly through"),
       D.has_map ? h("a.btn.small", { href: "map/" }, icon("map"), "3D map") : null),
     h("div.legend", h("span", h("i"), "the film's route"), h("span", h("i.dash"), "through the nether")));
-  root.append(canvas, labels, card, head);
+  root.append(canvas, labels, card, head, fullscreenButton(root));
   main.replaceChildren(root);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });

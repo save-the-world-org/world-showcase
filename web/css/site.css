@@ -298,3 +298,10 @@ body.immersive .foot { display: none; }
 .fly .trip-end .ctas { display: flex; gap: .8rem; justify-content: center; margin-top: 1rem; }
 
 [hidden] { display: none !important; }
+
+/* Full screen: the controls fade after a few idle seconds (js/fullscreen.js) */
+:fullscreen .fs-hud { transition: opacity .3s ease; }
+:fullscreen.fs-idle, :fullscreen.fs-idle * { cursor: none !important; }
+:fullscreen.fs-idle .fs-hud { opacity: 0; pointer-events: none; }
+.fs-btn { position: absolute; top: 1rem; right: 1rem; z-index: 20; }
+:fullscreen { background: #000; }
