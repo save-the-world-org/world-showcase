@@ -83,7 +83,7 @@ def merge_pr(world: World) -> str:
     if not prs:
         raise RuntimeError("no built site waiting to publish")
     p = sorted(prs, key=lambda p: p["number"])[-1]
-    gh("pr", "merge", str(p["number"]), "--repo", name, "--squash", "--delete-branch")
+    gh("pr", "merge", str(p["number"]), "--repo", name, "--rebase", "--delete-branch")
     return p["url"]
 
 
