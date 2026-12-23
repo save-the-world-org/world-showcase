@@ -483,6 +483,7 @@ func getJSON(req *http.Request, tok string, v any) error {
 func passThrough(w http.ResponseWriter, r *http.Request, f File) {
 	req, err := mediaRequest(r.Context(), r.Method, f.URL)
 	if err != nil {
+		log.Printf("media %s: %v", f.Path, err)
 		http.Error(w, "not available", http.StatusBadGateway)
 		return
 	}
@@ -491,11 +492,13 @@ func passThrough(w http.ResponseWriter, r *http.Request, f File) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		log.Printf("media %s: %v", f.Path, err)
 		http.Error(w, "not available", http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		log.Printf("media %s: the store answered %s", f.Path, resp.Status)
 		http.Error(w, "not available", http.StatusBadGateway)
 		return
 	}
