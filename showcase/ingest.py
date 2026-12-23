@@ -26,9 +26,13 @@ def tc(s: str) -> float:
     return int(h) * 3600 + int(m) * 60 + float(rest)
 
 
-def read_chapters(footage: Path) -> list[dict]:
+def read_chapters(footage: Path, side: bool = False) -> list[dict]:
+    """The film's chapters (NN-slug folders), or with side, its side trips (side-NN-slug folders): short
+    films off the main route, numbered from 101, that give places their clips and stills but are not
+    part of the flight through the world."""
     chapters = []
-    for d in sorted(p for p in footage.iterdir() if p.is_dir() and re.match(r"^\d+-", p.name)):
+    pat = r"^side-\d+-" if side else r"^\d+-"
+    for d in sorted(p for p in footage.iterdir() if p.is_dir() and re.match(pat, p.name)):
         cj, master = d / "chapter.json", d / "master.mp4"
         if not (cj.exists() and master.exists()):
             continue
@@ -61,14 +65,15 @@ def read_chapters(footage: Path) -> list[dict]:
             path = [[round(f[0], 1), round(f[1], 1), round(f[2], 1), round(i / fps, 2), dim_at(i / fps)]
                     for i, f in enumerate(frames) if i % step == 0]
         chapters.append({
-            "n": c.get("chapter", int(d.name.split("-")[0])), "folder": d.name, "slug": slug(d.name.split("-", 1)[1]),
+            "n": c.get("chapter", int(d.name.split("-")[1]) + 100 if side else int(d.name.split("-")[0])), "folder": d.name,
+            "slug": slug(d.name.split("-", 2 if side else 1)[-1]), "side": side,
             "title": c.get("title", d.name), "duration": round(tc(c["length"]), 3), "fps": c.get("fps", 60),
             "resolution": c.get("resolution"), "starts_at": c.get("starts_at"), "ends_at": c.get("ends_at"),
             "segments": segs, "glances": glances, "path": path, "master": str(master),
         })
     t = 0.0
     for c in chapters:
-        c["start"] = round(t, 3)
+        c["start"] = 0.0 if side else round(t, 3)
         t += c["duration"]
     return chapters
 
@@ -233,6 +238,7 @@ def shape_places(territories: list, chapters: list, signs: list, rules: dict) ->
                 film's stops within radius (default 40) move to it from wherever they were.
       "merge":  {"<id>": {"name": "...", "from": ["<id>", ...]}}  places folded into one, which keeps its
                 id or, when it is new, takes the first's footprint and a new name.
+      "claim":  {"<id>": [chapter or side-trip numbers]}  every stop of those films goes to that place.
       "rename": {"<id>": "Name"}  the name the place is known by.
       "drop":   ["<id>"]  places that are not places: their stops go back to the film alone.
     """
@@ -295,6 +301,13 @@ def shape_places(territories: list, chapters: list, signs: list, rules: dict) ->
         if m.get("name"):
             t["names"] = [m["name"]] + [n for n in t["names"] if n != m["name"]]
 
+    for tid, ns in (rules.get("claim") or {}).items():
+        if tid in by:
+            for c in chapters:
+                if c["n"] in ns:
+                    for sg in c["segments"]:
+                        set_owner((c["n"], sg["i"]), tid)
+
     for tid, name in (rules.get("rename") or {}).items():
         if tid in by:
             by[tid]["names"] = [name] + [n for n in by[tid]["names"] if n != name]
@@ -321,6 +334,7 @@ def shape_places(territories: list, chapters: list, signs: list, rules: dict) ->
 
 def ingest(world: World) -> dict:
     chapters = read_chapters(world.footage)
+    sides = read_chapters(world.footage, side=True)
     pin_sets = load_json(world.pins, [])
     places = next((s["pins"] for s in pin_sets if s.get("id") == "places"), [])
     sign_pins = next((s["pins"] for s in pin_sets if s.get("id") == "signs"), [])
@@ -328,8 +342,8 @@ def ingest(world: World) -> dict:
     builds = load_json(scan / "builds.json" if scan else None, [])
     signs = load_json(scan / "signs.json" if scan else None, [])
     portals_raw = load_json(scan / "portals.json" if scan else None, [])
-    territories = build_territories(chapters, places, builds, signs)
-    territories = shape_places(territories, chapters, signs, world.get("places") or {})
+    territories = build_territories(chapters + sides, places, builds, signs)
+    territories = shape_places(territories, chapters + sides, signs, world.get("places") or {})
 
     # Portals: one point per portal (the scanner lists every portal block).
     portals = []
@@ -351,6 +365,7 @@ def ingest(world: World) -> dict:
     return {
         "world": {"id": world.id, "title": world.title, "domain": world.get("domain"), "tagline": world.get("tagline", "")},
         "chapters": chapters,
+        "sides": sides,
         "film": {"duration": round(sum(c["duration"] for c in chapters), 3)},
         "territories": territories,
         "signs": [{"lines": g.get("lines", []), "at": [g["x"], g["y"], g["z"]], "dimension": norm_dim(g.get("dimension")),

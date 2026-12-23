@@ -112,7 +112,7 @@ def scale(w, h, fps):
 
 
 def chapter_renditions(r: Runner, cat: dict, out: Path):
-    for c in cat["chapters"]:
+    for c in cat["chapters"] + cat.get("sides", []):
         src = Path(c["master"])
         nn = f"{c['n']:02d}"
         dec = ["-hwaccel", "videotoolbox", "-i", str(src)]
@@ -144,7 +144,7 @@ def pictures(world: World, cat: dict, img: Path):
     """Stills for the web: 1280 and 480 wide JPEGs, named by chapter and shot."""
     from PIL import Image
     img.mkdir(parents=True, exist_ok=True)
-    for c in cat["chapters"]:
+    for c in cat["chapters"] + cat.get("sides", []):
         for s in c["segments"]:
             if not s["still"]:
                 continue
@@ -166,7 +166,7 @@ def extra_stills(world: World, cat: dict, img: Path):
     shots it already has, written as img/NN-xTTTTT-{1280,480}.jpg and listed in img/extra.json."""
     import subprocess
     from PIL import Image
-    by_n = {c["n"]: c for c in cat["chapters"]}
+    by_n = {c["n"]: c for c in cat["chapters"] + cat.get("sides", [])}
     listing = {}
     for t in cat["territories"]:
         segs = [(r["chapter"], by_n[r["chapter"]]["segments"][r["i"]]) for r in t["segments"] if r["chapter"] in by_n]
