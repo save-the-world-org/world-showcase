@@ -335,7 +335,8 @@ func syncArchive(dataDir string, a Archive) error {
 		}
 		pw.Close()
 	}()
-	tr := tar.NewReader(io.TeeReader(pr, h))
+	tee := io.TeeReader(pr, h)
+	tr := tar.NewReader(tee)
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -371,7 +372,7 @@ func syncArchive(dataDir string, a Archive) error {
 			}
 		}
 	}
-	io.Copy(io.Discard, pr) // the tar's padding, so the hash covers every byte
+	io.Copy(io.Discard, tee) // the tar's end blocks and padding, through the hash, so it covers every byte
 	if got := hex.EncodeToString(h.Sum(nil)); got != a.SHA256 {
 		os.RemoveAll(next)
 		return fmt.Errorf("sha256 %s, want %s", got, a.SHA256)
