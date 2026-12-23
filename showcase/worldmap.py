@@ -17,6 +17,26 @@ from .config import World
 BLOCKS_PER_PX = 4
 
 
+def lowres_tiles(tiles: Path) -> dict:
+    """BlueMap's low-resolution tiles by (x, z): it splits a number of more than one digit into a folder
+    a digit (x10 z-12 is x1/0/z-1/2.png), so a plain x<X>/z<Z>.png finds only -9 to 9."""
+    out = {}
+    if not tiles.exists():
+        return out
+    for p in tiles.rglob("*.png"):
+        parts = list(p.relative_to(tiles).with_suffix("").parts)
+        zi = next((i for i, q in enumerate(parts) if q.startswith("z")), None)
+        if not parts or not parts[0].startswith("x") or zi is None:
+            continue
+        try:
+            x = int(parts[0][1:] + "".join(parts[1:zi]))
+            z = int(parts[zi][1:] + "".join(parts[zi + 1:]))
+        except ValueError:
+            continue
+        out[(x, z)] = p
+    return out
+
+
 def unpack(world: World) -> Path | None:
     dst = world.work / "map"
     snap = world.map_snapshot
@@ -51,10 +71,11 @@ def atlas(world: World, cat: dict, mapdir: Path):
     color[:] = (14, 22, 38)  # uncharted
     height = np.full((H, W), np.nan, np.float32)
     rendered = []
+    have = lowres_tiles(tiles)
     for tx in range(x0 // tile, x1 // tile):
         for tz in range(z0 // tile, z1 // tile):
-            p = tiles / f"x{tx}" / f"z{tz}.png"
-            if not p.exists():
+            p = have.get((tx, tz))
+            if p is None:
                 continue
             im = np.asarray(Image.open(p).convert("RGBA"), np.float32)
             top, meta = im[:tile, :tile], im[tile + 1:tile + 1 + tile, :tile]
