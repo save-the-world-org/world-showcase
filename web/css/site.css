@@ -310,3 +310,6 @@ body.immersive .foot { display: none; }
 :fullscreen.fs-idle .fs-hud { opacity: 0; pointer-events: none; }
 .fs-btn { position: absolute; top: 1rem; right: 1rem; z-index: 20; }
 :fullscreen { background: #000; }
+.side-frame video { width: 100%; display: block; }
+.side-frame .caption-line { bottom: 4.5rem; }
+.side-frame:fullscreen .caption-line { bottom: 6rem; }

@@ -97,6 +97,8 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         if c.get("side"):
             sides.append({
                 "n": c["n"], "slug": c["slug"], "title": title_case(story.get("title") or c["title"]), "duration": c["duration"],
+                "logline": story.get("logline", ""),
+                "captions": [cap | {"audio": audio(cap.get("line"))} for cap in story.get("captions", [])],
                 "src": renditions(f"film/{nn}"), "segments": segs, "path": c["path"], "side": True,
                 "poster": next((s["img"] for s in segs if s["img"]), None),
             })

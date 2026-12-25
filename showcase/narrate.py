@@ -164,17 +164,20 @@ def chapter_prompt(c: dict) -> tuple[str, list[str]]:
             for s in c["segments"]]
     glances = [{"at_s": g["t0"], "looks_at": g["label"]} for g in c["glances"]]
     stills = _pick([s["still"] for s in c["segments"]], 6)
-    prompt = f"""This is chapter {c['n']} of a continuous first-person flight through the world, "{c['title']}",
+    what = (f'a side trip, a short first-person film off the main flight through the world, "{c["title"]}"'
+            if c.get("side") else
+            f'chapter {c["n"]} of a continuous first-person flight through the world, "{c["title"]}"')
+    prompt = f"""This is {what},
 {c['duration']:.0f} seconds long. The images are stills from it, in order. Its shots:
 {json.dumps(segs, indent=1)}
 The camera also glances aside at: {json.dumps(glances)}
 
 Write:
-- title: the chapter's title for the site (keep the given one unless it can be clearer; at most 7 words).
-- logline: one sentence on what this stretch of the journey is.
+- title: the {"side trip" if c.get("side") else "chapter"}'s title for the site (keep the given one unless it can be clearer; at most 7 words).
+- logline: one sentence on what {"this side trip shows" if c.get("side") else "this stretch of the journey is"}.
 - captions: one spoken line per shot, keyed by its segment number, said while that shot plays. Each line
   must fit its shot: about 2.5 words per second of the shot, never more than 28 words, and a shot under
-  3 seconds gets at most 6 words. Present tense. Lines should flow as one narration across the chapter."""
+  3 seconds gets at most 6 words. Present tense. Lines should flow as one narration across the {"film" if c.get("side") else "chapter"}."""
     return prompt, stills
 
 
@@ -205,7 +208,7 @@ def narrate(world: World, cat: dict, dry_run=False, workers=6) -> dict:
     for t in cat["territories"]:
         p, imgs = territory_prompt(t, chapters)
         jobs.append(("territory", t, p, imgs, TERRITORY))
-    for c in cat["chapters"]:
+    for c in cat["chapters"] + cat.get("sides", []):
         p, imgs = chapter_prompt(c)
         jobs.append(("chapter", c, p, imgs, CHAPTER))
     with ThreadPoolExecutor(workers) as ex:

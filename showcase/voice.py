@@ -200,13 +200,13 @@ def _cache_name(text: str, voice: str, model: str) -> str:
 
 
 def lines(cat: dict):
-    """Every line the site may speak: each territory's tagline and walk-through, each chapter's captions."""
+    """Every line the site may speak: each territory's tagline and walk-through, each chapter's and side trip's captions."""
     for t in cat["territories"]:
         st = t.get("story") or {}
         if st.get("tagline"):
             yield st["tagline"]
         yield from st.get("walkthrough") or []
-    for c in cat["chapters"]:
+    for c in cat["chapters"] + cat.get("sides", []):
         for cap in (c.get("story") or {}).get("captions") or []:
             if cap.get("line"):
                 yield cap["line"]
