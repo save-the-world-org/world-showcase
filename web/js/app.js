@@ -1,6 +1,7 @@
 // The site: one page, routed by the address's hash. Everything it shows comes from data/world.json.
 import { worldFacts, placeFacts, posterSection } from "./extras.js";
 import { fullscreenButton, installIdleHide } from "./fullscreen.js";
+import { installMusic } from "./music.js";
 import { h, icon, pic, coords, blockName, paragraphs, narrator, voiced, observeReveal, reducedMotion, bigScreen, toast } from "./util.js";
 
 const main = document.getElementById("main");
@@ -22,6 +23,7 @@ async function load() {
   if (story().hero_line) meta.content = story().hero_line;
   if (D.reels?.highlights) document.getElementById("nav-reel").hidden = false;
   if (D.has_map) document.getElementById("nav-map").hidden = false;
+  installMusic(D.music, document.querySelector(".bar nav"));
   footer();
 }
 

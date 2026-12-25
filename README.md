@@ -49,6 +49,7 @@ A world is one JSON file (the site repository's `world.json`; see `worlds/exampl
 | `site_repo`, `repo` | The site's repository and its local clone. |
 | `busy_if_running` | A process pattern; heavy work waits while it runs (a camera take being filmed). |
 | `reels` | `hero_seconds`, `highlights_seconds`. |
+| `music` | An audio file the site loops as background music, from the visitor's first click, with an on/off button in the bar; quieter under the narrator. Use only music the world's owner has the right to publish. |
 
 Nothing in the factory knows any particular world: names, words and places come from the inputs.
 
