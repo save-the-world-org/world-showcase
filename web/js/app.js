@@ -76,7 +76,7 @@ function sideCard(c) {
   return h("a.card.reveal", { href: `#/side/${c.n}` },
     c.poster ? h("div.pic", h("img", { src: pic(c.poster, 480), alt: c.title, loading: "lazy", decoding: "async" })) : h("div.pic.none", h("span", c.title[0] || "")),
     h("div.body", h("div.kind", `Side trip \u00b7 ${Math.round(c.duration)} s`), h("h3", c.title),
-      h("p", placesOf(c).map((t) => t.name).join(", "))));
+      h("p", c.logline || placesOf(c).map((t) => t.name).join(", "))));
 }
 
 const placesOf = (c) => D.territories.filter((t) => (t.sides || []).includes(c.n));
@@ -96,13 +96,35 @@ function side(n) {
   if (!c || !c.src) return notFound();
   const v = h("video", { controls: true, playsinline: true, autoplay: true, preload: "metadata", poster: c.poster ? pic(c.poster, 1280) : null });
   v.src = (bigScreen() ? c.src["1080"] : c.src["720"]) || c.src["720"] || c.src["1080"];
+  // Captions over the film in time with it; spoken only where the build recorded them, off until asked.
+  const caps = c.captions || [];
+  const caption = h("div.caption-line", { "aria-live": "polite" });
+  const frame = h("div.side-frame", { style: { position: "relative" } }, v, caption);
+  let voiceOn = false, lastSeg = null;
+  const hasVoice = caps.some((x) => x.audio);
+  const voiceBtn = h("button.btn", { "aria-pressed": "false", hidden: !hasVoice,
+    onclick: () => { voiceOn = !voiceOn; voiceBtn.setAttribute("aria-pressed", String(voiceOn)); v.muted = false; if (!voiceOn) narrator.stop(); lastSeg = null; } }, icon("speak"), "Narrate");
+  const tick = () => {
+    const seg = c.segments.find((s) => v.currentTime >= s.t0 && v.currentTime < s.t1);
+    if (seg === lastSeg) return;
+    lastSeg = seg;
+    const cap = seg && caps.find((x) => x.segment === seg.i);
+    caption.textContent = cap?.line || "";
+    caption.classList.toggle("on", !!cap?.line);
+    if (voiceOn && cap?.audio && !v.paused) narrator.say([{ text: cap.line, audio: cap.audio }]);
+  };
+  v.addEventListener("timeupdate", tick);
+  v.addEventListener("seeked", () => { lastSeg = null; narrator.stop(); tick(); });
+  v.addEventListener("pause", () => narrator.stop());
   const sec = h("section.reel", h("div.wrap", { style: { width: "100%" } },
-    h("div.eyebrow", "Side trip"), h("h1", { style: { fontSize: "clamp(1.8rem,4vw,3rem)" } }, c.title), v,
+    h("div.eyebrow", "Side trip"), h("h1", { style: { fontSize: "clamp(1.8rem,4vw,3rem)" } }, c.title),
+    c.logline ? h("p.muted", { style: { maxWidth: "60ch", margin: "0 0 1rem" } }, c.logline) : null, frame,
     h("div.ctas", { style: { marginTop: "1.2rem" } },
       ...placesOf(c).map((t) => h("a.btn", { href: `#/t/${t.id}` }, t.name)),
-      h("button.btn", { onclick: () => fullscreenButton(v).click() }, icon("full"), "Full screen"))));
+      voiceBtn,
+      h("button.btn", { onclick: () => fullscreenButton(frame).click() }, icon("full"), "Full screen"))));
   main.replaceChildren(sec);
-  return () => { v.pause(); v.removeAttribute("src"); v.load(); };
+  return () => { narrator.stop(); v.pause(); v.removeAttribute("src"); v.load(); };
 }
 
 function home() {
