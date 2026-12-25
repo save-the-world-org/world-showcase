@@ -7,6 +7,7 @@ they are listed in media.json, which the server fetches into its volume and serv
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 from .config import World
@@ -157,7 +158,28 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
         "has_map": (world.work / "map" / "index.html").exists(),
         "facts": facts(world, cat),
         "poster": poster_data(media),
+        "music": "media/music/music.m4a" if have("music/music.m4a") else None,
     }
+
+
+def music_track(world: World, media: Path):
+    """The world's background music (the key `music`: an audio file), as a loudness-matched AAC file the
+    site loops. Made again only when the source changes."""
+    src = world._path("music")
+    if not src:
+        return
+    if not src.is_file():
+        print(f"site: music: {src} is not there; the site plays none")
+        return
+    out = media / "music" / "music.m4a"
+    if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".part.m4a")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn", "-af", "loudnorm=I=-20:TP=-2:LRA=11",
+                    "-ar", "44100", "-ac", "2", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(tmp)], check=True)
+    tmp.replace(out)
+    print(f"site: music: {out} from {src.name}")
 
 
 def build_site(world: World, cat: dict):
@@ -184,6 +206,7 @@ def build_site(world: World, cat: dict):
     if (houses / "index.json").exists():
         shutil.rmtree(out / "data" / "dollhouse", ignore_errors=True)
         shutil.copytree(houses, out / "data" / "dollhouse")
+    music_track(world, world.work / "media")
     data = web_data(world, cat, world.work / "media", img)
     if (houses / "index.json").exists():
         index = json.loads((houses / "index.json").read_text())

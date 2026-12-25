@@ -36,6 +36,11 @@ p { margin: 0 0 1em; }
 .bar nav { display: flex; gap: clamp(.6rem, 2vw, 1.6rem); flex-wrap: wrap; justify-content: flex-end; }
 .bar nav a { color: var(--muted); text-decoration: none; font-size: .92rem; font-weight: 500; padding: .3rem 0; border-bottom: 1px solid transparent; }
 .bar nav a:hover, .bar nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--gold); }
+.music-btn { display: inline-grid; place-items: center; width: 2rem; height: 2rem; margin: -.25rem 0; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+  background: rgba(12,10,9,.4); color: var(--muted); cursor: pointer; }
+.music-btn svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+.music-btn:hover, .music-btn[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+.music-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 body.immersive .bar { opacity: 0; pointer-events: none; transition: opacity .6s; }
 body.immersive .bar:focus-within, body.immersive.show-ui .bar { opacity: 1; pointer-events: auto; }
 
