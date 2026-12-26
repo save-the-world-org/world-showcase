@@ -311,6 +311,7 @@ def shape_places(territories: list, chapters: list, signs: list, rules: dict) ->
     for tid, name in (rules.get("rename") or {}).items():
         if tid in by:
             by[tid]["names"] = [name] + [n for n in by[tid]["names"] if n != name]
+            by[tid]["name"] = name
 
     for tid in rules.get("drop", []):
         if tid in by:
@@ -332,6 +333,19 @@ def shape_places(territories: list, chapters: list, signs: list, rules: dict) ->
     return territories
 
 
+def respell(v, swaps: dict):
+    """Every string inside v, with each old name in swaps replaced by its new one."""
+    if isinstance(v, str):
+        for old, new in swaps.items():
+            v = re.sub(rf"\b{re.escape(old)}\b", new, v)
+        return v
+    if isinstance(v, list):
+        return [respell(x, swaps) for x in v]
+    if isinstance(v, dict):
+        return {k: respell(x, swaps) for k, x in v.items()}
+    return v
+
+
 def ingest(world: World) -> dict:
     chapters = read_chapters(world.footage)
     sides = read_chapters(world.footage, side=True)
@@ -342,6 +356,11 @@ def ingest(world: World) -> dict:
     builds = load_json(scan / "builds.json" if scan else None, [])
     signs = load_json(scan / "signs.json" if scan else None, [])
     portals_raw = load_json(scan / "portals.json" if scan else None, [])
+    # A name the family has changed since a sign was written ("names": {"Old": "New"}) reads the new way
+    # everywhere the site shows it, and in what Claude is told, so the words follow.
+    swaps = world.get("names") or {}
+    if swaps:
+        chapters, sides, signs, sign_pins, places, builds = (respell(x, swaps) for x in (chapters, sides, signs, sign_pins, places, builds))
     territories = build_territories(chapters + sides, places, builds, signs)
     territories = shape_places(territories, chapters + sides, signs, world.get("places") or {})
 

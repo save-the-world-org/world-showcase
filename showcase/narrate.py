@@ -143,13 +143,15 @@ def territory_prompt(t: dict, chapters: dict) -> tuple[str, list[str]]:
         "film_shots": segs,
     }
     stills = _pick([chapters[r["chapter"]]["segments"][r["i"]]["still"] for r in t["segments"]], 4)
+    name_rule = (f'- name: exactly "{t["name"]}", the family\'s own name for it; call it that throughout.'
+                 if t.get("name") else "- name: what a visitor would call this territory, from the names the world uses (at most 6 words).")
     prompt = f"""The images are stills from the film of this place, in the order the camera sees them.
 
 Material about the place:
 {json.dumps(material, indent=1)}
 
 Write its page:
-- name: what a visitor would call this territory, from the names the world uses (at most 6 words).
+{name_rule}
 - tagline: one line under the name (at most 12 words).
 - kind: one or two words for what it is (a home, a town, a nether passage, a garden...).
 - description: two short paragraphs (90 to 150 words in all) on what is here and what it is like to be here.
@@ -159,7 +161,7 @@ Write its page:
     return prompt, stills
 
 
-def chapter_prompt(c: dict) -> tuple[str, list[str]]:
+def chapter_prompt(c: dict, called: list[dict] | None = None) -> tuple[str, list[str]]:
     segs = [{"segment": s["i"], "shot": s["kind"], "label": s["place"], "from_s": s["t0"], "to_s": s["t1"]}
             for s in c["segments"]]
     glances = [{"at_s": g["t0"], "looks_at": g["label"]} for g in c["glances"]]
@@ -171,7 +173,7 @@ def chapter_prompt(c: dict) -> tuple[str, list[str]]:
 {c['duration']:.0f} seconds long. The images are stills from it, in order. Its shots:
 {json.dumps(segs, indent=1)}
 The camera also glances aside at: {json.dumps(glances)}
-
+{"The family's own names for places it passes, to use instead of any older name: " + json.dumps(called) + chr(10) if called else ""}
 Write:
 - title: the {"side trip" if c.get("side") else "chapter"}'s title for the site (keep the given one unless it can be clearer; at most 7 words).
 - logline: one sentence on what {"this side trip shows" if c.get("side") else "this stretch of the journey is"}.
@@ -182,7 +184,7 @@ Write:
 
 
 def world_prompt(cat: dict) -> tuple[str, list[str]]:
-    terr = [{"name": t.get("story", {}).get("name") or t["names"][0], "tagline": t.get("story", {}).get("tagline", "")}
+    terr = [{"name": t.get("name") or t.get("story", {}).get("name") or t["names"][0], "tagline": t.get("story", {}).get("tagline", "")}
             for t in cat["territories"]]
     chs = [{"n": c["n"], "title": c.get("story", {}).get("title") or c["title"], "logline": c.get("story", {}).get("logline", "")}
            for c in cat["chapters"]]
@@ -208,8 +210,15 @@ def narrate(world: World, cat: dict, dry_run=False, workers=6) -> dict:
     for t in cat["territories"]:
         p, imgs = territory_prompt(t, chapters)
         jobs.append(("territory", t, p, imgs, TERRITORY))
+    # A place the family has named is called that in every film that passes it.
+    called = {}
+    for t in cat["territories"]:
+        if t.get("name"):
+            for ref in t["segments"]:
+                called.setdefault(ref["chapter"], {})[t["name"]] = [n for n in t["names"] if n != t["name"]][:3]
     for c in cat["chapters"] + cat.get("sides", []):
-        p, imgs = chapter_prompt(c)
+        named = [{"name": k, "was": v} for k, v in sorted(called.get(c["n"], {}).items())]
+        p, imgs = chapter_prompt(c, named)
         jobs.append(("chapter", c, p, imgs, CHAPTER))
     with ThreadPoolExecutor(workers) as ex:
         results = list(ex.map(lambda j: w.ask(j[0], j[2], j[3], j[4]), jobs))

@@ -130,7 +130,7 @@ def web_data(world: World, cat: dict, media: Path, img: Path) -> dict:
             same = [s for s in shots if s["chapter"] == ch and s["i"] is not None] or [shots[0]]
             clip = {"chapter": ch, "t0": same[0]["t0"], "t1": same[-1]["t1"]}
         terrs.append({
-            "id": t["id"], "name": story.get("name") or t["names"][0], "tagline": story.get("tagline", ""),
+            "id": t["id"], "name": t.get("name") or story.get("name") or t["names"][0], "tagline": story.get("tagline", ""),
             "kind": story.get("kind", ""), "description": story.get("description", ""),
             "walkthrough": story.get("walkthrough", []), "facts": story.get("facts", []),
             "tagline_audio": audio(story.get("tagline")), "walk_audio": [audio(l) for l in story.get("walkthrough", [])],

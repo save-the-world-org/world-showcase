@@ -50,6 +50,8 @@ A world is one JSON file (the site repository's `world.json`; see `worlds/exampl
 | `busy_if_running` | A process pattern; heavy work waits while it runs (a camera take being filmed). |
 | `reels` | `hero_seconds`, `highlights_seconds`. |
 | `music` | An audio file the site loops as background music, from the visitor's first click, with an on/off button in the bar; quieter under the narrator. Use only music the world's owner has the right to publish. |
+| `names` | Names the family has changed since signs were written, `{"Old": "New"}`: every sign, pin and shot label reads the new way, and so does what Claude is asked to write about. |
+| `places.rename` | `{"<place id>": "Name"}`: the name a place is known by on the site, in its words and in its narration. |
 
 Nothing in the factory knows any particular world: names, words and places come from the inputs.
 
