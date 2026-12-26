@@ -105,7 +105,7 @@ body.immersive .bar:focus-within, body.immersive.show-ui .bar { opacity: 1; poin
   background: none; border: 0; padding: 0; color: var(--text); will-change: transform; }
 .marker .tag { font: 500 .82rem/1.2 var(--sans); padding: .35em .7em; border-radius: 999px; background: rgba(12,10,9,.78); border: 1px solid rgba(242,180,90,.45);
   white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.45); transition: background .2s, transform .2s; }
-.marker .stem { width: 1px; height: 18px; background: linear-gradient(var(--gold), rgba(242,180,90,0)); }
+.marker .stem { width: 1px; height: calc(18px + var(--lift, 0px)); background: linear-gradient(var(--gold), rgba(242,180,90,0)); }
 .marker .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(242,180,90,.25), 0 0 18px var(--gold); margin-top: -2px; }
 .marker.nether .tag { border-color: rgba(208,88,60,.6); } .marker.nether .dot { background: var(--nether); box-shadow: 0 0 0 4px rgba(208,88,60,.25), 0 0 18px var(--nether); }
 .marker:hover .tag, .marker:focus-visible .tag, .marker.active .tag { background: var(--gold); color: #1a1208; transform: scale(1.06); }

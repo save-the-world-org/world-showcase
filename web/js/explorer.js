@@ -386,7 +386,10 @@ export function mountExplorer(main, D, opts = {}) {
     renderer.render(scene, camera);
     const w = root.clientWidth, hgt = root.clientHeight;
     const camD = camera.position.distanceTo(controls.target);
+    // Labels steer clear of the title panel as well as of each other.
     const placed = [];
+    const hr = head.getBoundingClientRect(), rr = root.getBoundingClientRect();
+    if (hr.width) placed.push([hr.left - rr.left - 8, hr.top - rr.top - 8, hr.right - rr.left + 8, hr.bottom - rr.top + 8]);
     const order = markers.slice().sort((a, b) => (b.el.classList.contains("active") - a.el.classList.contains("active")) || (b.t.pins.length + b.t.shots.length / 4) - (a.t.pins.length + a.t.shots.length / 4));
     for (const m of order) {
       v.copy(m.pos).project(camera);
@@ -397,10 +400,16 @@ export function mountExplorer(main, D, opts = {}) {
       const d = camera.position.distanceTo(m.pos);
       const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * hgt;
       const tw = m.t.name.length * 7.4 + 26;
-      const box = [sx - tw / 2, sy - 52, sx + tw / 2, sy - 22];
-      const hit = placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1]);
-      const far = !m.el.classList.contains("active") && (hit || d > Math.max(900, camD * 2));
+      // A label that would cover another climbs a taller stem, up to nine rungs, before it gives way to a dot.
+      const active = m.el.classList.contains("active");
+      let box = null, lift = 0;
+      for (let k = 0; k < 10 && !box; k++) {
+        const b = [sx - tw / 2, sy - 50 - k * 28, sx + tw / 2, sy - 24 - k * 28];
+        if (active || !placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) { box = b; lift = k * 28; }
+      }
+      const far = !active && (!box || d > Math.max(900, camD * 2));
       if (!far) placed.push(box);
+      m.el.style.setProperty("--lift", `${far ? 0 : lift}px`);
       m.el.classList.toggle("far", far);
       m.el.style.zIndex = String(10000 - Math.round(d));
     }
