@@ -50,7 +50,7 @@ export function mountExplorer(main, D, opts = {}) {
       h("button.btn.small.primary", { onclick: () => startTour(0) }, icon("tour"), "Guided tour"),
       h("a.btn.small", { href: "#/fly" }, icon("fly"), "Fly through"),
       D.has_map ? h("a.btn.small", { href: "map/" }, icon("map"), "3D map") : null),
-    h("div.legend", h("span", h("i"), "the film's route"), h("span", h("i.dash"), "through the nether")));
+    h("div.legend", h("span", h("i"), "the film's route"), (D.sides || []).some((c) => c.path) ? h("span", h("i.side"), "side trips") : null, h("span", h("i.dash"), "through the nether")));
   root.append(canvas, labels, card, head, fullscreenButton(root));
   main.replaceChildren(root);
 
@@ -182,6 +182,30 @@ export function mountExplorer(main, D, opts = {}) {
         routePts.push(new THREE.Vector3(x, y + 1, z));
       }
     }
+    // The side trips, each its own thinner, cooler line, so the film's route still reads first.
+    const sideRuns = [];
+    for (const c of D.sides || []) {
+      let run = null;
+      for (const p of c.path || []) {
+        const nether = !!p[4];
+        const m = nether ? 8 : 1;
+        const [x, z] = toScene(p[0] * m, p[2] * m);
+        const y = nether ? Math.max(heightAt(x, z), 0) + 14 : heightAt(x, z) + 1.2;
+        if (!run || run.nether !== nether) { run = { nether, pts: [] }; sideRuns.push(run); }
+        const last = run.pts[run.pts.length - 1];
+        if (!last || Math.hypot(last.x - x, last.z - z) > 0.6) run.pts.push(new THREE.Vector3(x, y, z));
+      }
+    }
+    const side = lineMaterial(0x8fd8ff, 0.75, 0.7), sideGlow = lineMaterial(0x5ab8f0, 0.12, 2.4);
+    disposables.push(side, sideGlow);
+    for (const r of sideRuns) {
+      if (r.pts.length < 2) continue;
+      const g = ribbon(r.pts, r.nether);
+      const a = new THREE.Mesh(g, side), b2 = new THREE.Mesh(g, sideGlow);
+      a.renderOrder = 1; b2.renderOrder = 0; a.frustumCulled = b2.frustumCulled = false;
+      group.add(a, b2);
+      disposables.push(g);
+    }
     const core = lineMaterial(0xffc56f, 0.9, 1), glow = lineMaterial(0xf2a24a, 0.18, 3.2), neth = lineMaterial(0xff7048, 0.85, 0.9);
     disposables.push(core, glow, neth);
     for (const r of runs) {
@@ -281,6 +305,7 @@ export function mountExplorer(main, D, opts = {}) {
       img ? h("img", { src: pic(img, 480), alt: t.name }) : h("div"),
       h("div.b",
         h("div.eyebrow", t.kind || ""), h("h2", t.name), say,
+        sidesHere(t),
         h("div.row",
           h("a.btn.small.primary", { href: `#/t/${t.id}` }, "Open this place"),
           tour ? h("button.btn.small", { onclick: () => go(i - 1), "aria-label": "Previous place" }, icon("prev")) : null,
@@ -291,6 +316,12 @@ export function mountExplorer(main, D, opts = {}) {
     root.append(panel);
     markers.find((m) => m.i === i)?.el.classList.add("active");
     return say;
+  }
+  function sidesHere(t) {
+    const list = (t.sides || []).map((n) => (D.sides || []).find((c) => c.n === n && c.src)).filter(Boolean);
+    if (!list.length) return null;
+    return h("p.sides", h("span.muted", list.length > 1 ? "Side trips here: " : "Side trip here: "),
+      ...list.flatMap((c, k) => [k ? ", " : "", h("a", { href: `#/side/${c.n}` }, c.title)]));
   }
   function narrate(i, sayEl) {
     const t = D.territories[i];
