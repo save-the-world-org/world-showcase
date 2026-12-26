@@ -125,6 +125,9 @@ body.immersive .bar:focus-within, body.immersive.show-ui .bar { opacity: 1; poin
 .explorer .head p { font-size: .9rem; color: var(--muted); margin: 0 0 .9rem; }
 .explorer .legend { display: flex; gap: 1rem; font-size: .78rem; color: var(--muted); margin-top: .8rem; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 22px; height: 3px; vertical-align: middle; margin-right: .4em; background: var(--gold); border-radius: 2px; box-shadow: 0 0 8px var(--gold); }
+.legend i.side { background: #8fd8ff; height: 2px; box-shadow: 0 0 6px #5ab8f0; }
+.tour .sides { font-size: .82rem; margin: .2rem 0 .6rem; line-height: 1.5; }
+.tour .sides a { color: #8fd8ff; }
 .legend i.dash { background: repeating-linear-gradient(90deg, var(--nether) 0 5px, transparent 5px 9px); box-shadow: none; }
 .tour { left: 50%; bottom: 1.5rem; transform: translateX(-50%); width: min(720px, calc(100% - 2rem)); display: grid; grid-template-columns: 190px 1fr; overflow: hidden; }
 .tour img { width: 100%; height: 100%; object-fit: cover; min-height: 140px; }
